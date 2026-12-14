@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1E3A8A">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Хүргэлт">
+<title>Хүргэлт</title>
+<style>
+:root{--bg:#F3F4F6;--card:#fff;--ink:#0F172A;--sub:#475569;--muted:#94A3B8;--line:#E5E7EB;--brand:#1E3A8A;--brandSoft:#E0E7FF;
+--green:#15803D;--greenSoft:#DCFCE7;--red:#B91C1C;--redSoft:#FEE2E2;--amber:#B45309;--amberSoft:#FEF3C7;--blue:#1D4ED8;--blueSoft:#DBEAFE;--violet:#7C3AED;--violetSoft:#EDE9FE}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+button,input{font:inherit}
+button{cursor:pointer;border:0;background:none;color:inherit}
+input{font-size:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.hdr{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px}
+.av{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;font-weight:700}
+.hdr b{display:block;font-size:17px}.hdr small{opacity:.7;font-size:12px}
+.hdr button{margin-left:auto;color:rgba(255,255,255,.85);font-size:14px;padding:8px}
+main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);display:flex;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;color:var(--muted);font-size:11px;font-weight:600;position:relative;min-height:44px}
+.tabs button i{font-style:normal;font-size:18px;line-height:22px}
+.tabs button.on{color:var(--brand)}
+.badge{position:absolute;top:-4px;left:calc(50% + 6px);background:var(--red);color:#fff;border-radius:9px;min-width:18px;height:18px;padding:0 4px;font-size:10px;font-weight:800;display:grid;place-items:center}
+
+.login{padding:calc(env(safe-area-inset-top) + 40px) 20px 30px;max-width:520px;margin:0 auto}
+.login h1{font-size:32px;margin:0;letter-spacing:-.5px}
+.login p{color:var(--sub);margin:4px 0 10px}
+.sec{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:1px;margin:18px 4px 8px}
+.person{display:flex;align-items:center;width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:8px;font-size:17px;font-weight:600;text-align:left}
+.person .av{background:var(--brandSoft);color:var(--brand);width:42px;height:42px;margin-right:12px;font-size:18px}
+.person.co .av{background:var(--amberSoft);color:var(--amber)}
+.person span:last-child{margin-left:auto;color:var(--muted);font-size:24px}
+
+.chips{display:flex;gap:6px;padding:6px 0 8px;overflow-x:auto}
+.chip{flex:none;padding:7px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--sub)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:6px 0 10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+.stat b{display:block;font-size:20px}.stat small{font-size:11px;color:var(--sub);font-weight:600}
+
+.card{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:5px;overflow:hidden}
+.card>.acc{width:4px;flex:none}
+.card>.bd{flex:1;padding:6px 10px}
+.card.dim{opacity:.72}
+.top{display:flex;align-items:center;gap:6px}
+.no{font-size:12px;font-weight:700;color:var(--muted);min-width:24px}
+.prod{flex:1;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--blueSoft);color:var(--blue);white-space:nowrap}
+.addr{font-size:13px;color:var(--sub);line-height:17px;margin-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card.open .addr{-webkit-line-clamp:unset}
+.note{font-size:12px;color:var(--red);margin-top:2px}
+.carried{font-size:11.5px;color:var(--violet);font-weight:600;margin-top:2px}
+.raw{display:none;font-size:12px;color:var(--muted);font-style:italic;margin-top:4px}
+.card.open .raw{display:block}
+.row{display:flex;align-items:center;gap:6px;margin-top:5px;flex-wrap:wrap}
+.ph{background:var(--bg);border-radius:7px;padding:5px 8px;font-weight:700;font-size:13px;color:var(--ink);text-decoration:none;font-variant-numeric:tabular-nums}
+.map{background:var(--bg);border-radius:7px;padding:4px 9px;color:var(--green);font-weight:700;text-decoration:none}
+.sp{flex:1}
+.btn{border-radius:8px;padding:7px 14px;font-weight:800;font-size:14px;min-height:34px}
+.take{background:var(--brand);color:#fff;padding:7px 18px}
+.ok{background:var(--green);color:#fff}
+.no-btn{background:var(--redSoft);color:var(--red)}
+.ghost{color:var(--muted);padding:6px}
+.price{font-size:13px;font-weight:700;color:var(--green)}
+.pay{font-size:11px;font-weight:700;color:var(--green);background:var(--greenSoft);padding:2px 6px;border-radius:6px}
+.pay.bank{color:var(--blue);background:var(--blueSoft)}
+.empty{text-align:center;color:var(--sub);margin-top:60px}
+.divider{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:1px;margin:10px 4px 6px}
+
+.shade{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:20;display:none}
+.shade.on{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--card);border-radius:20px 20px 0 0;padding:14px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .2s;max-width:640px;margin:0 auto}
+.sheet.on{transform:none}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
+.sheet h3{margin:0;font-size:18px}
+.sheet .sub{font-size:13px;color:var(--sub);margin:4px 0 12px}
+.lbl{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.5px;margin:12px 0 6px}
+.pricebox{display:flex;align-items:center;border:1.5px solid var(--brand);border-radius:12px;padding:0 14px}
+.pricebox input{flex:1;border:0;outline:0;font-size:26px;font-weight:800;padding:10px 0;background:none;color:var(--ink)}
+.seg{display:flex;background:var(--bg);border-radius:12px;padding:4px}
+.seg button{flex:1;padding:11px;border-radius:9px;font-weight:700;color:var(--sub)}
+.seg button.on{background:var(--card);border:1px solid var(--line);color:var(--ink)}
+.hint{font-size:12px;color:var(--muted);margin:10px 0}
+.big{display:block;width:100%;border-radius:12px;padding:14px;font-weight:800;font-size:16px;color:#fff;text-align:center;text-decoration:none}
+.big:disabled{opacity:.4}
+.alt{display:block;width:100%;padding:12px;color:var(--sub);font-weight:600;text-align:center}
+.reason{display:block;width:100%;text-align:left;padding:14px;border-radius:12px;background:var(--bg);margin-bottom:8px;font-weight:600;font-size:15.5px}
+.reason.later{background:#F5F3FF;border:1px solid #DDD6FE;color:#6D28D9}
+.reason small{display:block;font-weight:400;font-size:12px;color:var(--violet)}
+.other{display:flex;gap:8px}
+.other input{flex:1;border:1px solid var(--line);border-radius:12px;padding:0 12px;height:46px}
+.other button{background:var(--red);color:#fff;border-radius:12px;padding:0 18px;font-weight:800}
+
+.datebar{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+.datebar button.arr{width:40px;height:40px;border-radius:10px;background:var(--bg);font-size:24px}
+.datebar .mid{flex:1;text-align:center}
+.datebar b{font-size:18px;font-variant-numeric:tabular-nums}
+.datebar .today{display:block;color:var(--blue);font-size:12px;font-weight:600;margin:2px auto 0}
+.hero{background:var(--brand);color:#fff;border-radius:16px;padding:18px;margin:8px 0 10px}
+.hero small{opacity:.75;font-weight:600;font-size:13px}.hero b{display:block;font-size:32px}.hero span{opacity:.7;font-size:12px}
+.status{border-radius:10px;padding:10px;margin-bottom:8px;text-align:center;font-weight:700;font-size:13px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.gr{display:flex;align-items:center;gap:6px;padding:9px 0;border-bottom:1px solid var(--line)}
+.gr:last-child{border-bottom:0}
+.gr .n{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gr .q{width:40px;text-align:right;color:var(--sub);font-variant-numeric:tabular-nums}
+.gr .a{width:88px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.gr.tot .n,.gr.tot .q,.gr.tot .a{font-weight:800;color:var(--ink)}
+.copybox{width:100%;min-height:120px;border:1px solid var(--line);border-radius:12px;padding:10px;font:14px/1.5 inherit;margin-top:8px;background:var(--card);color:var(--ink)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 4px;text-align:center}
+.tile b{display:block;font-size:22px}.tile small{font-size:10.5px;color:var(--sub);font-weight:600}
+.money{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:6px}
+.money small{display:block;color:var(--muted);font-size:12px}
+.excel{display:block;margin-top:8px;border-radius:12px;padding:12px;text-align:center;background:#ECFDF5;border:1px solid #A7F3D0;color:#047857;font-weight:800;text-decoration:none}
+.th,.tr{display:grid;grid-template-columns:48px 40px minmax(0,1fr) 96px;align-items:center;padding:10px 12px}
+.th{font-size:11px;font-weight:700;color:var(--muted);padding-top:14px;padding-bottom:6px}
+.tr{background:var(--card);border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.tr:nth-child(even){background:#FAFAFB}
+.tr .st{justify-self:end}
+.tr .det{grid-column:1/-1;display:none;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}
+.tr.open .det{display:block}
+.brow{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:6px;gap:10px}
+.brow .av{background:var(--brandSoft);color:var(--brand)}
+.brow.co .av{background:var(--amberSoft);color:var(--amber)}
+.brow .nm{flex:1}.brow .nm b{display:block}.brow .nm small{color:var(--sub);font-size:12px}
+.brow .amt{font-weight:800;font-size:17px}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 66px);transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;display:none;max-width:90%}
+.spin{display:inline-block;width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.loading{text-align:center;padding:30px}
+</style>
+</head>
+<body>
+<div id="app"><div class="loading"><span class="spin"></span></div></div>
+<div class="shade" id="shade"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+// Your Google script's web app link
+const EXEC = 'https://script.google.com/macros/s/AKfycbz5NGicogZ764cxmtlu0JhmaYof5PknTg4iJLvMpXYqeJ1BEMpFnp9KLxIXHG5zSRzU/exec';
+const QS = new URLSearchParams(location.search);
+const PARAMS = { k: QS.get('k') || '', d: QS.get('d') || '' };
+const ST = {
+  'Захиалсан': ['Шинэ', 'var(--blue)', 'var(--blueSoft)'],
+  'Хүргэлтэнд': ['Хүргэлтэнд', 'var(--amber)', 'var(--amberSoft)'],
+  'Хүргэсэн': ['Хүргэсэн', 'var(--green)', 'var(--greenSoft)'],
+  'Хүргэж чадаагүй': ['Чадаагүй', 'var(--red)', 'var(--redSoft)'],
+  'Дараа хүргэнэ': ['Дараа', 'var(--violet)', 'var(--violetSoft)'],
+};
+const LATER = 'Дараа хүргэнэ';
+const S = { key: '', me: '', cfg: null, tab: 'new', area: 'all', orders: [], busy: '', date: '', who: '', counts: { n: 0, m: 0 } };
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => Number(n || 0).toLocaleString('en-US') + '₮';
+const cap = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+const fmtPh = (p) => (p.length === 8 ? p.slice(0, 4) + ' ' + p.slice(4) : p);
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
+const smsHref = (ph, body) => 'sms:' + ph + (isIOS ? '&' : '?') + 'body=' + encodeURIComponent(body);
+const store = {
+  get(k) { try { return localStorage.getItem('h_' + k) || ''; } catch (e) { return ''; } },
+  set(k, v) { try { v ? localStorage.setItem('h_' + k, v) : localStorage.removeItem('h_' + k); } catch (e) {} },
+};
+function shiftDate(iso, d) {
+  const x = new Date(iso + 'T12:00:00'); x.setDate(x.getDate() + d);
+  const p = (n) => String(n).padStart(2, '0');
+  return x.getFullYear() + '-' + p(x.getMonth() + 1) + '-' + p(x.getDate());
+}
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 1600);
+}
+async function api(action, params) {
+  let res;
+  try {
+    res = await fetch(EXEC, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ key: S.key, action }, params || {})),
+    });
+  } catch (e) { throw new Error('Интернэт холболтоо шалгана уу'); }
+  const r = await res.json();
+  if (!r || !r.ok) throw new Error((r && r.error) || 'Алдаа гарлаа');
+  return r;
+}
+
+// ---------- start ----------
+S.key = PARAMS.k || store.get('key');
+if (PARAMS.k) store.set('key', PARAMS.k);
+async function start() {
+  if (!S.key) return renderKey();
+  try {
+    S.cfg = await api('config');
+  } catch (e) {
+    store.set('key', ''); S.key = '';
+    return renderKey(String(e.message || e));
+  }
+  S.date = S.cfg.date;
+  const all = S.cfg.drivers.concat(S.cfg.companies);
+  const pre = PARAMS.d || store.get('me');
+  if (pre && all.indexOf(pre) >= 0) { S.me = pre; store.set('me', pre); }
+  S.me ? renderMain() : renderLogin();
+}
+
+function renderKey(err) {
+  $('app').innerHTML = '<div class="login"><h1>Хүргэлт</h1><p>Нууц үгээ оруулна уу</p>' +
+    (err ? '<p style="color:var(--red)">' + esc(err) + '</p>' : '') +
+    '<div class="other"><input id="kin" type="password" autocomplete="off" placeholder="Нууц үг"><button id="kok">OK</button></div></div>';
+  $('kok').onclick = () => { S.key = $('kin').value.trim(); store.set('key', S.key); start(); };
+}
+
+function renderLogin() {
+  const p = (n, co) => '<button class="person' + (co ? ' co' : '') + '" data-n="' + esc(n) + '"><span class="av">' + esc(n.slice(0, 1)) + '</span>' + esc(n) + '<span>›</span></button>';
+  $('app').innerHTML = '<div class="login"><h1>Хүргэлт</h1><p>Нэрээ сонгоно уу</p><div class="sec">ЖОЛООЧ</div>' +
+    S.cfg.drivers.map((n) => p(n)).join('') +
+    (S.cfg.companies.length ? '<div class="sec">ХҮРГЭЛТИЙН КОМПАНИ</div>' + S.cfg.companies.map((n) => p(n, 1)).join('') : '') + '</div>';
+  $('app').querySelectorAll('.person').forEach((b) => (b.onclick = () => { S.me = b.dataset.n; store.set('me', S.me); renderMain(); }));
+}
+
+const isCo = () => S.cfg.companies.indexOf(S.me) >= 0;
+function tabsDef() {
+  const t = [['new', 'Шинэ', '◉'], ['mine', 'Миний', '➜']];
+  if (!isCo()) t.push(['settle', 'Тооцоо', '₮']);
+  t.push(['report', 'Тайлан', '▤']);
+  if (!isCo()) t.push(['benzin', 'Бензин', '⛽']);
+  return t;
+}
+function renderMain() {
+  $('app').innerHTML =
+    '<div class="hdr"><span class="av">' + esc(S.me.slice(0, 1)) + '</span><div><b>' + esc(S.me) + '</b><small>' +
+    (isCo() ? 'Хүргэлтийн компани' : 'Жолооч') + ' · ' + esc(S.cfg.date) + '</small></div><button id="out">Гарах</button></div>' +
+    '<main id="view"></main><nav class="tabs" id="tabs"></nav>';
+  $('out').onclick = () => { store.set('me', ''); S.me = ''; S.tab = 'new'; renderLogin(); };
+  drawTabs(); go(S.tab);
+}
+function drawTabs() {
+  $('tabs').innerHTML = tabsDef().map(([k, l, i]) => {
+    const n = k === 'new' ? S.counts.n : k === 'mine' ? S.counts.m : 0;
+    return '<button data-t="' + k + '" class="' + (S.tab === k ? 'on' : '') + '"><i>' + i + '</i>' + l + (n ? '<span class="badge">' + n + '</span>' : '') + '</button>';
+  }).join('');
+  $('tabs').querySelectorAll('button').forEach((b) => (b.onclick = () => go(b.dataset.t)));
+}
+function go(t) {
+  S.tab = t; drawTabs(); window.scrollTo(0, 0);
+  $('view').innerHTML = '<div class="loading"><span class="spin"></span></div>';
+  if (t === 'new' || t === 'mine') loadOrders();
+  else if (t === 'settle') loadSettle();
+  else if (t === 'report') loadReport();
+  else loadBenzin();
+}
+
+// ---------- orders ----------
+async function loadOrders(quiet) {
+  try {
+    const d = await api('orders', { driver: S.me });
+    S.orders = d.orders;
+    S.counts = { n: d.orders.filter((o) => o.status === 'Захиалсан').length,
+                 m: d.orders.filter((o) => o.driver === S.me && o.status === 'Хүргэлтэнд').length };
+    drawTabs();
+    if (S.tab === 'new' || S.tab === 'mine') drawOrders();
+  } catch (e) { if (!quiet) toast(String(e.message || e)); }
+}
+setInterval(() => { if (S.me && (S.tab === 'new' || S.tab === 'mine') && !$('sheet').classList.contains('on')) loadOrders(true); }, 30000);
+
+function drawOrders() {
+  const pool = S.orders.filter((o) => o.status === 'Захиалсан');
+  const mine = S.orders.filter((o) => o.driver === S.me);
+  let html = '', list = [];
+  if (S.tab === 'new') {
+    const city = pool.filter((o) => o.area !== 'Орон нутаг'), cn = pool.filter((o) => o.area === 'Орон нутаг');
+    list = (S.area === 'city' ? city : S.area === 'country' ? cn : pool).slice().sort((a, b) => (b.carried - a.carried) || (a.no - b.no));
+    html += '<div class="chips">' + [['all', 'Бүгд ' + pool.length], ['city', 'Хот ' + city.length], ['country', 'Орон нутаг ' + cn.length]]
+      .map(([k, l]) => '<button class="chip' + (S.area === k ? ' on' : '') + '" data-a="' + k + '">' + l + '</button>').join('') + '</div>';
+    html += list.length ? list.map(card).join('') : '<div class="empty">Одоогоор шинэ захиалга алга</div>';
+  } else {
+    const act = mine.filter((o) => o.status === 'Хүргэлтэнд'), fin = mine.filter((o) => o.status !== 'Хүргэлтэнд');
+    const dn = fin.filter((o) => o.status === 'Хүргэсэн').length;
+    html += '<div class="stats"><div class="stat"><b style="color:var(--amber)">' + act.length + '</b><small>Хүргэх</small></div>' +
+      '<div class="stat"><b style="color:var(--green)">' + dn + '</b><small>Хүргэсэн</small></div>' +
+      '<div class="stat"><b style="color:var(--red)">' + (fin.length - dn) + '</b><small>Чадаагүй</small></div></div>';
+    html += act.map(card).join('');
+    if (fin.length) html += '<div class="divider">ӨНӨӨДӨР ДУУССАН</div>' + fin.map(card).join('');
+    if (!mine.length) html += '<div class="empty">Та одоогоор захиалга аваагүй байна</div>';
+  }
+  $('view').innerHTML = html;
+  $('view').querySelectorAll('.chip').forEach((b) => (b.onclick = () => { S.area = b.dataset.a; drawOrders(); }));
+  $('view').querySelectorAll('.card').forEach((c) => (c.onclick = (e) => { if (!e.target.closest('a,button')) c.classList.toggle('open'); }));
+  $('view').querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => onAct(b.dataset.act, b.dataset.id)));
+}
+
+function card(o) {
+  const st = ST[o.status] || ST['Захиалсан'];
+  const fin = o.status === 'Хүргэсэн' || o.status === 'Хүргэж чадаагүй';
+  const acc = S.tab === 'mine' ? st[1] : o.carried ? 'var(--violet)' : 'var(--blue)';
+  const id = esc(o.id);
+  let h = '<div class="card' + (fin ? ' dim' : '') + '"><div class="acc" style="background:' + acc + '"></div><div class="bd"><div class="top">' +
+    '<span class="no">#' + esc(o.no) + '</span><span class="prod">' + esc(cap(o.product) || '—') + '</span>';
+  if (o.area) h += '<span class="tag"' + (o.area === 'Орон нутаг' ? ' style="background:var(--amberSoft);color:var(--amber)"' : '') + '>' + esc(o.area) + '</span>';
+  if (S.tab === 'mine' && fin) h += '<span class="tag" style="background:' + st[2] + ';color:' + st[1] + '">' + st[0] + '</span>';
+  h += '</div>';
+  if (o.carried && S.tab === 'new') h += '<div class="carried">↻ Өмнөх өдрөөс шилжсэн · ' + esc(o.since) + '</div>';
+  if (o.address) h += '<div class="addr">' + esc(o.address) + '</div>';
+  if (o.note) h += '<div class="note">' + esc(o.note) + '</div>';
+  h += '<div class="raw">' + esc(o.text) + '</div><div class="row">';
+  o.phones.slice(0, 2).forEach((p) => { h += '<a class="ph" href="tel:' + esc(p) + '">✆ ' + esc(fmtPh(p)) + '</a>'; });
+  if (o.address) h += '<a class="map" target="_blank" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(o.address + ' Улаанбаатар') + '">⌖</a>';
+  h += '<span class="sp"></span>';
+  if (S.busy === o.id) h += '<span class="spin"></span>';
+  else if (S.tab === 'new') h += '<button class="btn take" data-act="take" data-id="' + id + '">Авах</button>';
+  else if (o.status === 'Хүргэлтэнд') h += '<button class="ghost" data-act="release" data-id="' + id + '">↩</button><button class="btn no-btn" data-act="fail" data-id="' + id + '">✕</button><button class="btn ok" data-act="done" data-id="' + id + '">✓ Хүргэсэн</button>';
+  else if (o.status === 'Хүргэсэн') h += (o.price ? '<span class="price">' + money(o.price) + '</span>' : '') + '<button class="btn" style="background:var(--brandSoft);color:var(--brand)" data-act="sms" data-id="' + id + '">SMS</button>';
+  return h + '</div></div></div>';
+}
+
+async function run(action, id, extra) {
+  S.busy = id; drawOrders();
+  try { return await api(action, Object.assign({ driver: S.me, id }, extra || {})); }
+  catch (e) { toast(String(e.message || e)); return null; }
+  finally { S.busy = ''; await loadOrders(true); }
+}
+async function onAct(a, id) {
+  const o = S.orders.find((x) => x.id === id);
+  if (!o) return;
+  if (a === 'take') { const r = await run('take', id); if (r) toast('Авлаа · Миний хэсэгт орлоо'); }
+  else if (a === 'release') { await run('release', id); toast('Буцааж өглөө'); }
+  else if (a === 'done') doneSheet(o);
+  else if (a === 'fail') failSheet(o);
+  else if (a === 'sms') {
+    try { const r = await api('message', { id }); smsSheet(r.sms); } catch (e) { toast(String(e.message || e)); }
+  }
+}
+
+// ---------- sheets ----------
+function openSheet(html) {
+  $('sheet').innerHTML = '<div class="grab"></div>' + html;
+  $('shade').classList.add('on'); $('sheet').classList.add('on');
+}
+function closeSheet() { $('shade').classList.remove('on'); $('sheet').classList.remove('on'); }
+$('shade').onclick = closeSheet;
+
+function doneSheet(o) {
+  let pay = 'Бэлэн';
+  openSheet('<h3>Хүргэсэн гэж тэмдэглэх</h3><div class="sub">#' + esc(o.no) + ' · ' + esc(cap(o.product)) + ' · ' + esc(o.phones.map(fmtPh).join(', ')) + '</div>' +
+    '<div class="lbl">ТӨЛБӨРИЙН ДҮН</div><div class="pricebox"><input id="pr" inputmode="numeric" placeholder="0" value="' + esc(o.price || '') + '"><b>₮</b></div>' +
+    '<div class="lbl">ХЭРХЭН ТӨЛСӨН</div><div class="seg"><button data-p="Бэлэн" class="on">💵 Бэлэн</button><button data-p="Дансаар">🏦 Дансаар</button></div>' +
+    '<div class="hint" id="hint"></div><button class="big" id="go1" style="background:var(--green)"></button><button class="alt" id="go2"></button>');
+  const pr = $('pr');
+  const clean = () => pr.value.replace(/[^\d]/g, '');
+  const sync = () => {
+    $('sheet').querySelectorAll('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.p === pay));
+    $('hint').textContent = pay === 'Бэлэн' ? 'Бэлэн мөнгийг өдрийн төгсгөлд тооцоонд тушаана.' : 'Дансны дугаар болон дүнг харилцагч руу SMS-ээр илгээнэ.';
+    $('go1').textContent = pay === 'Бэлэн' ? '✓ Хүргэсэн' : '✓ Хүргэсэн · SMS илгээх';
+    $('go2').textContent = pay === 'Бэлэн' ? '' : 'SMS-гүйгээр хадгалах';
+    $('go2').style.display = pay === 'Бэлэн' ? 'none' : 'block';
+    $('go1').disabled = !clean();
+  };
+  pr.oninput = () => { const c = clean(); pr.value = c ? Number(c).toLocaleString('en-US') : ''; sync(); };
+  if (pr.value) pr.oninput();
+  $('sheet').querySelectorAll('.seg button').forEach((b) => (b.onclick = () => { pay = b.dataset.p; sync(); }));
+  const submit = async (sms) => {
+    if (!clean()) return toast('Үнийн дүн оруулна уу');
+    closeSheet();
+    const r = await run('done', o.id, { price: clean(), pay });
+    if (r) { toast('Хүргэсэн ✓'); if (sms && r.sms && r.sms.phones.length) smsSheet(r.sms); }
+  };
+  $('go1').onclick = () => submit(pay === 'Дансаар');
+  $('go2').onclick = () => submit(false);
+  sync();
+  if (!o.price) setTimeout(() => pr.focus(), 250);
+}
+
+// SMS needs a real tap on a link (web pages can't open SMS by themselves)
+function smsSheet(sms) {
+  openSheet('<h3>Төлбөрийн SMS</h3><div class="sub">' + esc(sms.phones.map(fmtPh).join(', ')) + '</div>' +
+    '<div class="box" style="padding:12px;font-size:14px">' + esc(sms.body) + '</div><div style="height:12px"></div>' +
+    '<a class="big" style="background:var(--brand)" href="' + esc(smsHref(sms.phones[0], sms.body)) + '">SMS нээх</a>' +
+    '<button class="alt" id="cl">Хаах</button>');
+  $('cl').onclick = closeSheet;
+}
+
+function failSheet(o) {
+  openSheet('<h3>Хүргэж чадаагүй шалтгаан</h3><div class="sub">#' + esc(o.no) + ' · ' + esc(cap(o.product)) + '</div>' +
+    S.cfg.reasons.map((r) => '<button class="reason' + (r === LATER ? ' later' : '') + '" data-r="' + esc(r) + '">' + esc(r) +
+      (r === LATER ? '<small>Маргаашийн захиалга руу шилжинэ</small>' : '') + '</button>').join('') +
+    '<div class="other"><input id="oth" placeholder="Өөр шалтгаан…"><button id="othok">OK</button></div>');
+  const send = async (note) => { closeSheet(); const r = await run('failed', o.id, { note }); if (r) toast(note === LATER ? 'Маргааш руу шилжлээ' : 'Тэмдэглэлээ'); };
+  $('sheet').querySelectorAll('.reason').forEach((b) => (b.onclick = () => send(b.dataset.r)));
+  $('othok').onclick = () => { const v = $('oth').value.trim(); if (v) send(v); };
+}
+
+// ---------- date bar ----------
+function dateBar(id) {
+  return '<div class="datebar"><button class="arr" id="' + id + 'p">‹</button><div class="mid"><b>' + esc(S.date) + '</b>' +
+    (S.date !== S.cfg.date ? '<button class="today" id="' + id + 't">Өнөөдөр</button>' : '') + '</div><button class="arr" id="' + id + 'n">›</button></div>';
+}
+function bindDate(id, reload) {
+  $(id + 'p').onclick = () => { S.date = shiftDate(S.date, -1); reload(); };
+  $(id + 'n').onclick = () => { S.date = shiftDate(S.date, 1); reload(); };
+  if ($(id + 't')) $(id + 't').onclick = () => { S.date = S.cfg.date; reload(); };
+}
+
+// ---------- Тооцоо ----------
+async function loadSettle() {
+  let st;
+  try { st = (await api('settlement', { date: S.date, driver: S.me })).settlement; }
+  catch (e) { $('view').innerHTML = dateBar('sd'); bindDate('sd', loadSettle); return toast(String(e.message || e)); }
+  if (S.tab !== 'settle') return;
+  const status = st.received ? ['✓ Хүлээн авсан', 'var(--green)', 'var(--greenSoft)']
+    : st.submittedAt && st.changedSinceSubmit ? ['Илгээснээс хойш өөрчлөгдсөн · дахин илгээнэ үү', 'var(--amber)', 'var(--amberSoft)']
+    : st.submittedAt ? ['Илгээсэн · ' + st.submittedAt.slice(11), 'var(--blue)', 'var(--blueSoft)'] : null;
+  let h = dateBar('sd') + '<div class="hero"><small>Тушаах дүн (бэлэн)</small><b>' + money(st.toPay) + '</b><span>' + st.pieces + ' хүргэлт · Нийт ' + money(st.total) +
+    (st.bank ? ' · Дансаар ' + money(st.bank) : '') + '</span></div>';
+  if (status) h += '<div class="status" style="color:' + status[1] + ';background:' + status[2] + '">' + esc(status[0]) + '</div>';
+  h += '<div class="box">' + (st.groups.length ? st.groups.map((g) => '<div class="gr"><span class="n">' + esc(cap(g.name)) + '</span><span class="q">' + g.qty + 'ш</span><span class="a">' + money(g.amount) + '</span></div>').join('') +
+    '<div class="gr tot"><span class="n">Нийт</span><span class="q">' + st.pieces + '</span><span class="a">' + money(st.total) + '</span></div>' : '<div class="empty" style="margin:20px 0">Энэ өдөр хүргэсэн захиалга алга</div>') + '</div>';
+  if (st.rows.length) {
+    h += '<div class="sec">ЗАХИАЛГА ТУС БҮР</div><div class="box">' + st.rows.map((r) => '<div class="gr"><span class="q" style="width:44px;text-align:left;color:var(--muted)">' + esc(r.time) +
+      '</span><span class="q" style="width:34px;text-align:left">#' + esc(r.no) + '</span><span class="n">' + esc(cap(r.product)) + '</span><span class="pay' + (r.pay === 'Дансаар' ? ' bank' : '') + '">' + esc(r.pay) +
+      '</span><span class="a">' + money(r.price) + '</span></div>').join('') + '</div>';
+    h += '<div style="height:10px"></div><button class="big" id="sub" style="background:var(--brand)">' + (st.submittedAt ? 'Тооцоог дахин илгээх' : 'Тооцоо илгээх') + '</button>' +
+      '<div class="sec">MESSENGER-Т ХУУЛАХ</div><textarea class="copybox" id="ct" readonly>' + esc(S.me + ' · ' + st.date + '\n' + st.text) + '</textarea>' +
+      '<button class="big" id="cp" style="background:var(--card);color:var(--brand);border:1px solid var(--line);margin-top:8px">Хуулах</button>';
+  }
+  $('view').innerHTML = h;
+  bindDate('sd', loadSettle);
+  if ($('sub')) $('sub').onclick = async () => {
+    $('sub').disabled = true;
+    try { await api('submitSettlement', { date: S.date, driver: S.me }); toast('Тооцоо илгээгдлээ'); }
+    catch (e) { toast(String(e.message || e)); }
+    loadSettle();
+  };
+  if ($('cp')) $('cp').onclick = async () => {
+    const t = $('ct');
+    try { await navigator.clipboard.writeText(t.value); toast('Хууллаа'); }
+    catch (e) { t.focus(); t.select(); t.setSelectionRange(0, 99999); try { document.execCommand('copy'); toast('Хууллаа'); } catch (x) { toast('Текстийг удаан дарж хуулна уу'); } }
+  };
+}
+
+// ---------- Тайлан ----------
+async function loadReport() {
+  let rep;
+  try { rep = (await api('report', { date: S.date, driver: S.who })).report; }
+  catch (e) { return toast(String(e.message || e)); }
+  if (S.tab !== 'report') return;
+  const sm = rep.summary, people = S.cfg.drivers.concat(S.cfg.companies);
+  let h = dateBar('rd') + '<div class="chips">' + [['', 'Бүгд']].concat(people.map((n) => [n, n]))
+    .map(([k, l]) => '<button class="chip' + (S.who === k ? ' on' : '') + '" data-w="' + esc(k) + '">' + esc(l) + '</button>').join('') + '</div>';
+  h += '<div class="tiles">' + [[sm.done, 'Хүргэсэн', 'var(--green)'], [sm.failed, 'Чадаагүй', 'var(--red)'], [sm.taken, 'Хүргэлтэнд', 'var(--amber)'], [sm.later, 'Дараа', 'var(--violet)']]
+    .map(([n, l, c]) => '<div class="tile"><b style="color:' + c + '">' + n + '</b><small>' + l + '</small></div>').join('') + '</div>';
+  h += '<div class="money"><div>Хүргэсэн захиалгын дүн<small>Бэлэн ' + money(sm.cash) + ' · Дансаар ' + money(sm.bank) + '</small></div><b>' + money(sm.money) + '</b></div>';
+  h += '<a class="excel" target="_blank" href="' + esc(EXEC + '?key=' + encodeURIComponent(S.key) + '&action=export&date=' + S.date + (S.who ? '&driver=' + encodeURIComponent(S.who) : '')) + '">⬇ Excel татах</a>';
+  h += '<div class="th"><span>Цаг</span><span>№</span><span>Жолооч</span><span style="text-align:right">Төлөв</span></div><div>';
+  h += rep.rows.length ? rep.rows.map((r) => {
+    const st = ST[r.status] || ST['Захиалсан'];
+    return '<div class="tr"><span style="color:var(--sub)">' + esc(r.time || '—') + '</span><b>' + esc(r.no) + '</b><span>' + esc(r.driver || '—') + '</span>' +
+      '<span class="st tag" style="background:' + st[2] + ';color:' + st[1] + '">' + st[0] + '</span><div class="det"><b>' + esc(cap(r.product)) + '</b> ' + esc(r.phone) +
+      (r.address ? '<br>' + esc(r.address) : '') + (r.price ? '<br>Үнэ: ' + money(r.price) + (r.pay ? ' · ' + esc(r.pay) : '') : '') +
+      (r.note ? '<br><span style="color:var(--red)">' + esc(r.note) + '</span>' : '') + '</div></div>';
+  }).join('') : '<div class="empty" style="margin-top:20px">Энэ өдөр бүртгэл алга</div>';
+  $('view').innerHTML = h + '</div>';
+  bindDate('rd', loadReport);
+  $('view').querySelectorAll('.chip').forEach((b) => (b.onclick = () => { S.who = b.dataset.w; loadReport(); }));
+  $('view').querySelectorAll('.tr').forEach((r) => (r.onclick = () => r.classList.toggle('open')));
+}
+
+// ---------- Бензин ----------
+async function loadBenzin() {
+  let w;
+  try { w = (await api('benzin')).week; } catch (e) { return toast(String(e.message || e)); }
+  if (S.tab !== 'benzin') return;
+  const dr = w.rows.filter((r) => !r.company), co = w.rows.filter((r) => r.company);
+  const tot = dr.reduce((a, r) => a + r.amount, 0);
+  const row = (r, c) => '<div class="brow' + (c ? ' co' : '') + '"><span class="av">' + esc(r.driver.slice(0, 1)) + '</span><div class="nm"><b>' + esc(r.driver) + '</b><small>' +
+    r.count + ' хүргэсэн · ' + r.failed + ' чадаагүй</small></div><span class="amt"' + (c ? ' style="color:var(--muted);font-size:14px"' : '') + '>' + (c ? 'бензингүй' : money(r.amount)) + '</span></div>';
+  $('view').innerHTML = '<div class="hero"><small>Энэ 7 хоногийн бензин</small><b>' + money(tot) + '</b><span>' + esc(w.from) + ' – ' + esc(w.to) + ' · 1 хүргэлт = ' + money(w.perDelivery) + '</span></div>' +
+    dr.map((r) => row(r)).join('') + (co.length ? '<div class="sec">ХҮРГЭЛТИЙН КОМПАНИ</div>' + co.map((r) => row(r, 1)).join('') : '');
+}
+
+start();
+}
+</script>
+</body>
+</html>
