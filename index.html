@@ -397,6 +397,9 @@ function drawCompanyList(mine) {
   h += '<div class="zf"><span>' + list.length + ' мөр</span><span>' + money(sum).replace('₮', '.00') + '</span></div></div>';
   h += '<a class="excel" target="_blank" href="' + esc('export.html' + '?k=' + encodeURIComponent(S.key) + '&kind=list&date=' + S.cfg.date +
     '&driver=' + encodeURIComponent(S.me)) + '">⬇ Excel татах</a>';
+  h += '<a class="excel" style="background:#EEF2FF;border-color:#C7D2FE;color:#3730A3" target="_blank" href="' + esc('export.html' + '?k=' + encodeURIComponent(S.key) +
+    '&kind=zipost&date=' + S.cfg.date + '&driver=' + encodeURIComponent(S.me)) + '">⬆ Zipost-д импортлох файл</a>' +
+    '<p style="font-size:12px;color:var(--sub);text-align:center;margin:6px 0">Хүргэлтэнд гарсан захиалгууд · № · Утас · Хаяг · Дүн · Тайлбар</p>';
   $('view').innerHTML = h;
   $('view').querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => onAct(b.dataset.act, b.dataset.id)));
 }

@@ -93,7 +93,16 @@ async function run() {
   const rep = r.report;
   let rows, widths, name;
   const bold = new Set([0]);
-  if (KIND === 'list') {
+  if (KIND === 'zipost') {
+    // exactly Zipost's import layout: № · Утас · Хаяг · Дүн · Тайлбар
+    rows = [['№', 'Утас', 'Хаяг', 'Дүн', 'Тайлбар']];
+    const todo = rep.rows.filter((x) => x.status === 'Хүргэлтэнд');
+    todo.forEach((x, i) => rows.push([i + 1, x.phone ? String(x.phone).split(',')[0].trim() : '', x.address || '', num(x.price),
+      [x.product, x.note].filter(Boolean).join(' · ')]));
+    if (!todo.length) throw new Error('Хүргэлтэнд гарсан захиалга алга');
+    widths = [5, 12, 55, 12, 30];
+    name = 'Zipost_import_' + DATE + '.xlsx';
+  } else if (KIND === 'list') {
     rows = [['Огноо', '№', 'Төлөв', 'Утас', 'Бараа', 'Хаяг', 'Дүн', 'Тайлбар']];
     let sum = 0;
     rep.rows.forEach((x) => { sum += Number(x.price || 0); rows.push([DATE, num(x.no), status(x.status), x.phone, x.product, x.address, num(x.price), x.note || '']); });
@@ -117,7 +126,7 @@ async function run() {
   const url = URL.createObjectURL(blob);
   const a = $('dl'); a.href = url; a.download = name; a.style.display = 'block';
   $('t').textContent = 'Excel бэлэн боллоо';
-  $('m').textContent = name + ' · ' + rep.rows.length + ' мөр';
+  $('m').textContent = name + ' · ' + (KIND === 'zipost' ? rows.length - 1 : rep.rows.length) + ' мөр';
   try { a.click(); } catch (e) {}
 }
 run().catch((e) => { $('t').textContent = 'Татаж чадсангүй'; $('m').textContent = String(e.message || e); $('m').className = 'err'; });
