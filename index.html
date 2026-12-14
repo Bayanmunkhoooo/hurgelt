@@ -45,7 +45,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .chips{display:flex;gap:6px;padding:6px 0 8px;overflow-x:auto}
 .chip{flex:none;padding:7px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--sub)}
 .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:6px 0 10px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:6px 0 10px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}
 .stat b{display:block;font-size:20px}.stat small{font-size:11px;color:var(--sub);font-weight:600}
 
@@ -75,6 +75,10 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .price{font-size:13px;font-weight:700;color:var(--green)}
 .pay{font-size:11px;font-weight:700;color:var(--green);background:var(--greenSoft);padding:2px 6px;border-radius:6px}
 .pay.bank{color:var(--blue);background:var(--blueSoft)}
+.paybtn{border-radius:8px;padding:6px 10px;font-weight:800;font-size:12.5px;min-height:32px}
+.paybtn.un{background:var(--redSoft);color:var(--red);border:1px solid #FCA5A5}
+.paybtn.ok{background:var(--greenSoft);color:var(--green)}
+.when{font-size:11.5px;color:var(--amber);font-weight:600;margin-top:2px}
 .empty{text-align:center;color:var(--sub);margin-top:60px}
 .divider{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:1px;margin:10px 4px 6px}
 
@@ -162,6 +166,7 @@ const ST = {
   'Дараа хүргэнэ': ['Дараа', 'var(--violet)', 'var(--violetSoft)'],
 };
 const LATER = 'Дараа хүргэнэ';
+const PAID = 'Төлбөр төлсөн', UNPAID = 'Төлбөр төлөөгүй';
 const S = { key: '', me: '', cfg: null, tab: 'new', area: 'all', orders: [], busy: '', date: '', who: '', counts: { n: 0, m: 0 } };
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -268,7 +273,7 @@ async function loadOrders(quiet) {
     const d = await api('orders', { driver: S.me });
     S.orders = d.orders;
     S.counts = { n: d.orders.filter((o) => o.status === 'Захиалсан').length,
-                 m: d.orders.filter((o) => o.driver === S.me && o.status === 'Хүргэлтэнд').length };
+                 m: d.orders.filter((o) => o.driver === S.me && (o.status === 'Хүргэлтэнд' || o.paid === UNPAID)).length };
     drawTabs();
     if (S.tab === 'new' || S.tab === 'mine') drawOrders();
   } catch (e) { if (!quiet) toast(String(e.message || e)); }
@@ -286,12 +291,17 @@ function drawOrders() {
       .map(([k, l]) => '<button class="chip' + (S.area === k ? ' on' : '') + '" data-a="' + k + '">' + l + '</button>').join('') + '</div>';
     html += list.length ? list.map(card).join('') : '<div class="empty">Одоогоор шинэ захиалга алга</div>';
   } else {
-    const act = mine.filter((o) => o.status === 'Хүргэлтэнд'), fin = mine.filter((o) => o.status !== 'Хүргэлтэнд');
-    const dn = fin.filter((o) => o.status === 'Хүргэсэн').length;
+    const act = mine.filter((o) => o.status === 'Хүргэлтэнд');
+    const unp = mine.filter((o) => o.paid === UNPAID);
+    const fin = mine.filter((o) => o.status !== 'Хүргэлтэнд' && o.paid !== UNPAID && o.doneDay === S.cfg.date);
+    const dn = mine.filter((o) => o.status === 'Хүргэсэн' && o.doneDay === S.cfg.date).length;
+    const fl = mine.filter((o) => o.status === 'Хүргэж чадаагүй').length;
     html += '<div class="stats"><div class="stat"><b style="color:var(--amber)">' + act.length + '</b><small>Хүргэх</small></div>' +
       '<div class="stat"><b style="color:var(--green)">' + dn + '</b><small>Хүргэсэн</small></div>' +
-      '<div class="stat"><b style="color:var(--red)">' + (fin.length - dn) + '</b><small>Чадаагүй</small></div></div>';
+      '<div class="stat"><b style="color:var(--red)">' + unp.length + '</b><small>Төлөөгүй</small></div>' +
+      '<div class="stat"><b style="color:var(--muted)">' + fl + '</b><small>Чадаагүй</small></div></div>';
     html += act.map(card).join('');
+    if (unp.length) html += '<div class="divider" style="color:var(--red)">ТӨЛБӨР ХҮЛЭЭГДЭЖ БУЙ</div>' + unp.map(card).join('');
     if (fin.length) html += '<div class="divider">ӨНӨӨДӨР ДУУССАН</div>' + fin.map(card).join('');
     if (!mine.length) html += '<div class="empty">Та одоогоор захиалга аваагүй байна</div>';
   }
@@ -314,6 +324,7 @@ function card(o) {
   if (o.carried && S.tab === 'new') h += '<div class="carried">↻ Өмнөх өдрөөс шилжсэн · ' + esc(o.since) + '</div>';
   if (o.address) h += '<div class="addr">' + esc(o.address) + '</div>';
   if (o.note) h += '<div class="note">' + esc(o.note) + '</div>';
+  if (o.paid === UNPAID && o.doneDay && o.doneDay !== S.cfg.date) h += '<div class="when">' + esc(o.doneDay.slice(5)) + '-нд хүргэсэн</div>';
   h += '<div class="raw">' + esc(o.text) + '</div><div class="row">';
   o.phones.slice(0, 2).forEach((p) => { h += '<a class="ph" href="tel:' + esc(p) + '">✆ ' + esc(fmtPh(p)) + '</a>'; });
   if (o.address) h += '<a class="map" target="_blank" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(o.address + ' Улаанбаатар') + '">⌖</a>';
@@ -321,7 +332,9 @@ function card(o) {
   if (S.busy === o.id) h += '<span class="spin"></span>';
   else if (S.tab === 'new') h += '<button class="btn take" data-act="take" data-id="' + id + '">Авах</button>';
   else if (o.status === 'Хүргэлтэнд') h += '<button class="ghost" data-act="release" data-id="' + id + '">↩</button><button class="btn no-btn" data-act="fail" data-id="' + id + '">✕</button><button class="btn ok" data-act="done" data-id="' + id + '">✓ Хүргэсэн</button>';
-  else if (o.status === 'Хүргэсэн') h += (o.price ? '<span class="price">' + money(o.price) + '</span>' : '') + '<button class="btn" style="background:var(--brandSoft);color:var(--brand)" data-act="sms" data-id="' + id + '">SMS</button>';
+  else if (o.status === 'Хүргэсэн') h += (o.price ? '<span class="price">' + money(o.price) + '</span>' : '') +
+    '<button class="paybtn ' + (o.paid === UNPAID ? 'un' : 'ok') + '" data-act="paid" data-id="' + id + '">' + (o.paid === UNPAID ? 'Төлбөр төлөөгүй' : '✓ Төлсөн') + '</button>' +
+    (o.pay === 'Дансаар' ? '<button class="btn" style="background:var(--brandSoft);color:var(--brand)" data-act="sms" data-id="' + id + '">SMS</button>' : '');
   return h + '</div></div></div>';
 }
 
@@ -337,6 +350,7 @@ async function onAct(a, id) {
   if (a === 'take') { const r = await run('take', id); if (r) toast('Авлаа · Миний хэсэгт орлоо'); }
   else if (a === 'release') { await run('release', id); toast('Буцааж өглөө'); }
   else if (a === 'done') doneSheet(o);
+  else if (a === 'paid') paidSheet(o);
   else if (a === 'fail') failSheet(o);
   else if (a === 'sms') {
     try { const r = await api('message', { id }); smsSheet(r.sms); } catch (e) { toast(String(e.message || e)); }
@@ -382,6 +396,16 @@ function doneSheet(o) {
   if (!o.price) setTimeout(() => pr.focus(), 250);
 }
 
+function paidSheet(o) {
+  const un = o.paid === UNPAID;
+  openSheet('<h3>' + (un ? 'Төлбөр орсон уу?' : 'Төлбөрийг буцаах уу?') + '</h3><div class="sub">#' + esc(o.no) + ' · ' + esc(cap(o.product)) + ' · ' +
+    money(o.price) + (o.pay ? ' · ' + esc(o.pay) : '') + '</div>' +
+    '<button class="big" id="py" style="background:' + (un ? 'var(--green)' : 'var(--red)') + '">' + (un ? '✓ Төлбөр төлсөн' : 'Төлбөр төлөөгүй болгох') + '</button>' +
+    '<button class="alt" id="pn">Болих</button>');
+  $('pn').onclick = closeSheet;
+  $('py').onclick = async () => { closeSheet(); const r = await run('setPaid', o.id, { paid: un }); if (r) toast(un ? 'Төлбөр төлсөн ✓' : 'Төлөөгүй болголоо'); };
+}
+
 // SMS needs a real tap on a link (web pages can't open SMS by themselves)
 function smsSheet(sms) {
   openSheet('<h3>Төлбөрийн SMS</h3><div class="sub">' + esc(sms.phones.map(fmtPh).join(', ')) + '</div>' +
@@ -421,15 +445,19 @@ async function loadSettle() {
   const status = st.received ? ['✓ Хүлээн авсан', 'var(--green)', 'var(--greenSoft)']
     : st.submittedAt && st.changedSinceSubmit ? ['Илгээснээс хойш өөрчлөгдсөн · дахин илгээнэ үү', 'var(--amber)', 'var(--amberSoft)']
     : st.submittedAt ? ['Илгээсэн · ' + st.submittedAt.slice(11), 'var(--blue)', 'var(--blueSoft)'] : null;
-  let h = dateBar('sd') + '<div class="hero"><small>Тушаах дүн (бэлэн)</small><b>' + money(st.toPay) + '</b><span>' + st.pieces + ' хүргэлт · Нийт ' + money(st.total) +
-    (st.bank ? ' · Дансаар ' + money(st.bank) : '') + '</span></div>';
+  let h = dateBar('sd') + '<div class="hero"><small>Тушаах дүн</small><b>' + money(st.toPay) + '</b><span>' + st.pieces + ' хүргэлт · Нийт ' + money(st.total) +
+    (st.bank ? ' · Дансаар ' + money(st.bank) : '') + (st.unpaid ? ' · Төлөгдөөгүй ' + money(st.unpaid) : '') + '</span></div>';
   if (status) h += '<div class="status" style="color:' + status[1] + ';background:' + status[2] + '">' + esc(status[0]) + '</div>';
   h += '<div class="box">' + (st.groups.length ? st.groups.map((g) => '<div class="gr"><span class="n">' + esc(cap(g.name)) + '</span><span class="q">' + g.qty + 'ш</span><span class="a">' + money(g.amount) + '</span></div>').join('') +
     '<div class="gr tot"><span class="n">Нийт</span><span class="q">' + st.pieces + '</span><span class="a">' + money(st.total) + '</span></div>' : '<div class="empty" style="margin:20px 0">Энэ өдөр хүргэсэн захиалга алга</div>') + '</div>';
-  if (st.rows.length) {
-    h += '<div class="sec">ЗАХИАЛГА ТУС БҮР</div><div class="box">' + st.rows.map((r) => '<div class="gr"><span class="q" style="width:44px;text-align:left;color:var(--muted)">' + esc(r.time) +
-      '</span><span class="q" style="width:34px;text-align:left">#' + esc(r.no) + '</span><span class="n">' + esc(cap(r.product)) + '</span><span class="pay' + (r.pay === 'Дансаар' ? ' bank' : '') + '">' + esc(r.pay) +
-      '</span><span class="a">' + money(r.price) + '</span></div>').join('') + '</div>';
+  if (st.late && st.late.length) {
+    h += '<div class="sec" style="color:var(--violet)">ӨМНӨХ ӨДРИЙН ШИЛЖҮҮЛЭГ (ӨНӨӨДӨР ОРСОН)</div><div class="box">' + st.late.map((r) => '<div class="gr"><span class="q" style="width:50px;text-align:left;color:var(--muted)">' +
+      esc(r.doneDay.slice(5)) + '</span><span class="q" style="width:34px;text-align:left">#' + esc(r.no) + '</span><span class="n">' + esc(cap(r.product)) + '</span><span class="a">' + money(r.price) + '</span></div>').join('') + '</div>';
+  }
+  if (st.rows.length || (st.late && st.late.length)) {
+    if (st.rows.length) h += '<div class="sec">ЗАХИАЛГА ТУС БҮР</div><div class="box">' + st.rows.map((r) => '<div class="gr"><span class="q" style="width:44px;text-align:left;color:var(--muted)">' + esc(r.time) +
+      '</span><span class="q" style="width:34px;text-align:left">#' + esc(r.no) + '</span><span class="n">' + esc(cap(r.product)) + '</span><span class="pay' + (r.pay === 'Дансаар' ? ' bank' : '') + '">' + esc(r.pay) + '</span>' +
+      (r.paid === UNPAID ? '<span class="pay" style="color:var(--red);background:var(--redSoft)">Төлөөгүй</span>' : '') + '<span class="a">' + money(r.price) + '</span></div>').join('') + '</div>';
     h += '<div style="height:10px"></div><button class="big" id="sub" style="background:var(--brand)">' + (st.submittedAt ? 'Тооцоог дахин илгээх' : 'Тооцоо илгээх') + '</button>' +
       '<div class="sec">MESSENGER-Т ХУУЛАХ</div><textarea class="copybox" id="ct" readonly>' + esc(S.me + ' · ' + st.date + '\n' + st.text) + '</textarea>' +
       '<button class="big" id="cp" style="background:var(--card);color:var(--brand);border:1px solid var(--line);margin-top:8px">Хуулах</button>';
@@ -460,14 +488,14 @@ async function loadReport() {
     .map(([k, l]) => '<button class="chip' + (S.who === k ? ' on' : '') + '" data-w="' + esc(k) + '">' + esc(l) + '</button>').join('') + '</div>';
   h += '<div class="tiles">' + [[sm.done, 'Хүргэсэн', 'var(--green)'], [sm.failed, 'Чадаагүй', 'var(--red)'], [sm.taken, 'Хүргэлтэнд', 'var(--amber)'], [sm.later, 'Дараа', 'var(--violet)']]
     .map(([n, l, c]) => '<div class="tile"><b style="color:' + c + '">' + n + '</b><small>' + l + '</small></div>').join('') + '</div>';
-  h += '<div class="money"><div>Хүргэсэн захиалгын дүн<small>Бэлэн ' + money(sm.cash) + ' · Дансаар ' + money(sm.bank) + '</small></div><b>' + money(sm.money) + '</b></div>';
+  h += '<div class="money"><div>Хүргэсэн захиалгын дүн<small>Бэлэн ' + money(sm.cash) + ' · Дансаар ' + money(sm.bank) + (sm.unpaid ? ' · <b style="color:var(--red)">Төлөгдөөгүй ' + money(sm.unpaid) + '</b>' : '') + '</small></div><b>' + money(sm.money) + '</b></div>';
   h += '<a class="excel" target="_blank" href="' + esc(EXEC + '?key=' + encodeURIComponent(S.key) + '&action=export&date=' + S.date + (S.who ? '&driver=' + encodeURIComponent(S.who) : '')) + '">⬇ Excel татах</a>';
   h += '<div class="th"><span>Цаг</span><span>№</span><span>Жолооч</span><span style="text-align:right">Төлөв</span></div><div>';
   h += rep.rows.length ? rep.rows.map((r) => {
     const st = ST[r.status] || ST['Захиалсан'];
     return '<div class="tr"><span style="color:var(--sub)">' + esc(r.time || '—') + '</span><b>' + esc(r.no) + '</b><span>' + esc(r.driver || '—') + '</span>' +
       '<span class="st tag" style="background:' + st[2] + ';color:' + st[1] + '">' + st[0] + '</span><div class="det"><b>' + esc(cap(r.product)) + '</b> ' + esc(r.phone) +
-      (r.address ? '<br>' + esc(r.address) : '') + (r.price ? '<br>Үнэ: ' + money(r.price) + (r.pay ? ' · ' + esc(r.pay) : '') : '') +
+      (r.address ? '<br>' + esc(r.address) : '') + (r.price ? '<br>Үнэ: ' + money(r.price) + (r.pay ? ' · ' + esc(r.pay) : '') + (r.paid ? ' · ' + esc(r.paid) : '') : '') +
       (r.note ? '<br><span style="color:var(--red)">' + esc(r.note) + '</span>' : '') + '</div></div>';
   }).join('') : '<div class="empty" style="margin-top:20px">Энэ өдөр бүртгэл алга</div>';
   $('view').innerHTML = h + '</div>';
