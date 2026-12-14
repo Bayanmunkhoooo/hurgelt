@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Excel татах · Хүргэлт</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F3F4F6,#0f172a);--card:light-dark(#fff,#111827);--ink:light-dark(#0F172A,#e5e7eb);--sub:light-dark(#475569,#94a3b8)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;display:grid;place-items:center;min-height:100vh;padding:20px}
+.box{background:var(--card);border-radius:16px;padding:24px;max-width:420px;width:100%;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+h1{font-size:20px;margin:0 0 6px}
+p{color:var(--sub);margin:0 0 16px;font-size:14px}
+a.btn,button{display:block;width:100%;border:0;border-radius:12px;padding:14px;font:700 16px/1 inherit;background:#047857;color:#fff;text-decoration:none;cursor:pointer}
+.err{color:#b91c1c}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1 id="t">Excel бэлдэж байна…</h1>
+  <p id="m">Түр хүлээнэ үү</p>
+  <a class="btn" id="dl" style="display:none">⬇ Татах</a>
+</div>
+<script>
+{
+// Your Google script's web app link (same as in the app)
+const EXEC = 'https://script.google.com/macros/s/AKfycbz5NGicogZ764cxmtlu0JhmaYof5PknTg4iJLvMpXYqeJ1BEMpFnp9KLxIXHG5zSRzU/exec';
+const Q = new URLSearchParams(location.search);
+const KEY = Q.get('k') || '', KIND = Q.get('kind') || 'full', DATE = Q.get('date') || '', WHO = Q.get('driver') || '';
+const $ = (id) => document.getElementById(id);
+
+// ---------- minimal .xlsx writer (no outside libraries) ----------
+const enc = new TextEncoder();
+const xmlEsc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+const colName = (i) => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = (i - m - 1) / 26; } return s; };
+
+function sheetXml(rows, widths, boldRows) {
+  const cols = '<cols>' + widths.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols>';
+  const body = rows.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((v, ci) => {
+    if (v === '' || v == null) return '';
+    const ref = colName(ci) + (ri + 1), st = boldRows.has(ri) ? ' s="1"' : (typeof v === 'number' ? ' s="2"' : '');
+    return typeof v === 'number'
+      ? '<c r="' + ref + '"' + st + '><v>' + v + '</v></c>'
+      : '<c r="' + ref + '" t="inlineStr"' + st + '><is><t xml:space="preserve">' + xmlEsc(v) + '</t></is></c>';
+  }).join('') + '</row>').join('');
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+    cols + '<sheetData>' + body + '</sheetData></worksheet>';
+}
+
+function buildXlsx(sheetName, rows, widths, boldRows) {
+  const files = {
+    '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+    '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+    'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + xmlEsc(sheetName.slice(0, 31)) + '" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+    'xl/styles.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE0E7FF"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="1" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+    'xl/worksheets/sheet1.xml': sheetXml(rows, widths, boldRows),
+  };
+  return zip(files);
+}
+
+// zip with "stored" entries
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (b) => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(files) {
+  const parts = [], central = []; let off = 0;
+  const u16 = (v) => [v & 255, (v >>> 8) & 255], u32 = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  Object.keys(files).forEach((name) => {
+    const nb = enc.encode(name), data = enc.encode(files[name]), crc = crc32(data);
+    const head = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(33), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0)];
+    parts.push(new Uint8Array(head), nb, data);
+    central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(33), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nb);
+    off += head.length + nb.length + data.length;
+  });
+  const csize = central.reduce((a, p) => a + p.length, 0), n = Object.keys(files).length;
+  const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(n), ...u16(n), ...u32(csize), ...u32(off), ...u16(0)]);
+  return new Blob([...parts, ...central, end], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+// ---------- data ----------
+const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? '' : Number(v));
+const status = (st) => st === 'Хүргэсэн' ? 'Хүргэгдсэн' : st === 'Хүргэж чадаагүй' ? 'Хүргэж чадаагүй' : st === 'Дараа хүргэнэ' ? 'Дараа хүргэнэ' : 'Хүргэлтэнд гарсан';
+
+async function run() {
+  if (!KEY || !DATE) throw new Error('Линк дутуу байна');
+  const res = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ key: KEY, action: 'report', date: DATE, driver: WHO }) });
+  const r = await res.json();
+  if (!r.ok) throw new Error(r.error || 'Алдаа гарлаа');
+  const rep = r.report;
+  let rows, widths, name;
+  const bold = new Set([0]);
+  if (KIND === 'list') {
+    rows = [['Огноо', '№', 'Төлөв', 'Утас', 'Бараа', 'Хаяг', 'Дүн', 'Тайлбар']];
+    let sum = 0;
+    rep.rows.forEach((x) => { sum += Number(x.price || 0); rows.push([DATE, num(x.no), status(x.status), x.phone, x.product, x.address, num(x.price), x.note || '']); });
+    rows.push([]); rows.push([rep.rows.length + ' мөр', '', '', '', '', 'Нийт', sum, '']); bold.add(rows.length - 1);
+    widths = [12, 5, 18, 12, 22, 50, 12, 24];
+    name = (WHO || 'Hurgelt') + '_' + DATE + '.xlsx';
+  } else {
+    rows = [['Цаг', '№', 'Жолооч', 'Төлөв', 'Бараа', 'Утас', 'Хаяг', 'Бүс', 'Үнэ', 'Төлбөр', 'Төлбөрийн төлөв', 'Тайлбар']];
+    rep.rows.forEach((x) => rows.push([x.time || '', num(x.no), x.driver || '', status(x.status), x.product, x.phone, x.address, x.area || '', num(x.price), x.pay || '', x.paid || '', x.note || '']));
+    const s = rep.summary;
+    rows.push([]);
+    rows.push(['Хүргэсэн', s.done, '', 'Чадаагүй', s.failed, '', 'Нийт дүн', '', s.money]); bold.add(rows.length - 1);
+    rows.push(['Бэлэн', '', '', '', '', '', '', '', s.cash]);
+    rows.push(['Дансаар', '', '', '', '', '', '', '', s.bank]);
+    if (s.company) rows.push(['Компани', '', '', '', '', '', '', '', s.company]);
+    if (s.unpaid) rows.push(['Төлөгдөөгүй', '', '', '', '', '', '', '', s.unpaid]);
+    widths = [7, 5, 11, 16, 22, 11, 45, 10, 11, 10, 15, 24];
+    name = 'Hurgelt_' + DATE + (WHO ? '_' + WHO : '') + '.xlsx';
+  }
+  const blob = buildXlsx(DATE, rows, widths, bold);
+  const url = URL.createObjectURL(blob);
+  const a = $('dl'); a.href = url; a.download = name; a.style.display = 'block';
+  $('t').textContent = 'Excel бэлэн боллоо';
+  $('m').textContent = name + ' · ' + rep.rows.length + ' мөр';
+  try { a.click(); } catch (e) {}
+}
+run().catch((e) => { $('t').textContent = 'Татаж чадсангүй'; $('m').textContent = String(e.message || e); $('m').className = 'err'; });
+}
+</script>
+</body>
+</html>

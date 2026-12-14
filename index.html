@@ -395,7 +395,7 @@ function drawCompanyList(mine) {
     '<button class="zp' + (o.price ? '' : ' none') + '" data-act="zprice" data-id="' + esc(o.id) + '">' + (o.price ? money(o.price).replace('₮', '.00') : '+ дүн') + '</button></div>').join('')
     : '<div class="zr"><span style="color:var(--sub)">Одоогоор захиалга аваагүй байна</span></div>';
   h += '<div class="zf"><span>' + list.length + ' мөр</span><span>' + money(sum).replace('₮', '.00') + '</span></div></div>';
-  h += '<a class="excel" target="_blank" href="' + esc(EXEC + '?key=' + encodeURIComponent(S.key) + '&action=export&format=list&date=' + S.cfg.date +
+  h += '<a class="excel" target="_blank" href="' + esc('export.html' + '?k=' + encodeURIComponent(S.key) + '&kind=list&date=' + S.cfg.date +
     '&driver=' + encodeURIComponent(S.me)) + '">⬇ Excel татах</a>';
   $('view').innerHTML = h;
   $('view').querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => onAct(b.dataset.act, b.dataset.id)));
@@ -657,7 +657,7 @@ async function loadReport() {
         (r.note ? '<span class="sm">' + esc(r.note) + '</span>' : '') + detail(r) + '</div>').join('') + '</div>';
   }
 
-  h += '<a class="excel" target="_blank" href="' + esc(EXEC + '?key=' + encodeURIComponent(S.key) + '&action=export&date=' + S.date + (S.who ? '&driver=' + encodeURIComponent(S.who) : '')) + '">⬇ Excel татах</a>';
+  h += '<a class="excel" target="_blank" href="' + esc('export.html' + '?k=' + encodeURIComponent(S.key) + '&kind=full&date=' + S.date + (S.who ? '&driver=' + encodeURIComponent(S.who) : '')) + '">⬇ Excel татах</a>';
   $('view').innerHTML = h;
   bindDate('rd', loadReport);
   $('view').querySelectorAll('.chip').forEach((b) => (b.onclick = () => { S.who = b.dataset.w; loadReport(); }));
