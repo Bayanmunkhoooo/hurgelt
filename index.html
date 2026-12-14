@@ -127,6 +127,39 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .tile b{display:block;font-size:22px}.tile small{font-size:10.5px;color:var(--sub);font-weight:600}
 .money{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:6px}
 .money small{display:block;color:var(--muted);font-size:12px}
+.zhead{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 8px}
+.zhead b{font-size:17px}.zhead span{font-size:13px;color:var(--sub)}
+.zt{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.zr{display:grid;grid-template-columns:176px 96px minmax(0,1fr) 104px;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px}
+.zr.h{background:var(--bg);font-size:12px;font-weight:700;color:var(--sub);padding:9px 10px}
+.zr .zs{display:flex;align-items:center;gap:6px;font-weight:600;text-align:left;padding:4px 0;white-space:nowrap}
+.zr .zs i{width:12px;height:12px;border-radius:50%;flex:none;font-style:normal}
+.zr .za{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.zr .zp{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;padding:4px 0}
+.zr .zp.none{color:var(--blue);font-weight:600}
+.zr .zph{font-variant-numeric:tabular-nums;color:var(--ink);text-decoration:none}
+.zf{display:flex;justify-content:space-between;padding:10px;background:var(--bg);font-weight:800}
+@media(max-width:700px){
+ .zr{grid-template-columns:minmax(0,1fr) auto;gap:2px 8px}
+ .zr.h{display:none}
+ .zr .zs{grid-column:1}.zr .zp{grid-column:2;grid-row:1}
+ .zr .zph{grid-column:1/-1;font-size:13px;color:var(--sub)}
+ .zr .za{grid-column:1/-1;white-space:normal;font-size:13px;color:var(--sub)}
+}
+.rsec{display:flex;justify-content:space-between;align-items:baseline;margin:14px 4px 6px}
+.rsec b{font-size:12px;letter-spacing:1px}.rsec span{font-size:12px;color:var(--sub);font-weight:600}
+.rt{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rr{display:grid;grid-template-columns:30px minmax(0,1fr) 84px 74px;gap:6px;align-items:center;padding:9px 10px;border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+.rr:last-child{border-bottom:0}
+.rr.h{font-size:11px;font-weight:700;color:var(--muted);padding:7px 10px;background:var(--bg)}
+.rr .pn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rr .pr{text-align:right;font-weight:700}
+.rr .dv{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.rr .sm{grid-column:2/-1;font-size:12px;color:var(--sub);margin-top:-4px}
+.rr.open .xd{display:block}.xd{display:none;grid-column:1/-1;font-size:12.5px;color:var(--sub);border-top:1px dashed var(--line);padding-top:6px}
+.rsum{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;background:var(--brand);color:#fff}
+.rsum>div{flex:1;min-width:0}
+.rsum b{font-size:19px;white-space:nowrap;flex:none}.rsum small{display:block;opacity:.75;font-size:11.5px}
 .excel{display:block;margin-top:8px;border-radius:12px;padding:12px;text-align:center;background:#ECFDF5;border:1px solid #A7F3D0;color:#047857;font-weight:800;text-decoration:none}
 .th,.tr{display:grid;grid-template-columns:48px 40px minmax(0,1fr) 96px;align-items:center;padding:10px 12px}
 .th{font-size:11px;font-weight:700;color:var(--muted);padding-top:14px;padding-bottom:6px}
@@ -160,7 +193,7 @@ const QS = new URLSearchParams(location.search);
 const PARAMS = { k: QS.get('k') || '', d: QS.get('d') || '' };
 const ST = {
   'Захиалсан': ['Шинэ', 'var(--blue)', 'var(--blueSoft)'],
-  'Хүргэлтэнд': ['Хүргэлтэнд', 'var(--amber)', 'var(--amberSoft)'],
+  'Хүргэлтэнд': ['Хүргэх', 'var(--amber)', 'var(--amberSoft)'],
   'Хүргэсэн': ['Хүргэсэн', 'var(--green)', 'var(--greenSoft)'],
   'Хүргэж чадаагүй': ['Чадаагүй', 'var(--red)', 'var(--redSoft)'],
   'Дараа хүргэнэ': ['Дараа', 'var(--violet)', 'var(--violetSoft)'],
@@ -205,19 +238,43 @@ async function api(action, params) {
 // ---------- start ----------
 S.key = PARAMS.k || store.get('key');
 if (PARAMS.k) store.set('key', PARAMS.k);
+function saveCache() {
+  try { localStorage.setItem('h_cache', JSON.stringify({ cfg: S.cfg, me: S.me, orders: S.orders })); } catch (e) {}
+}
+function readCache() {
+  try { return JSON.parse(localStorage.getItem('h_cache') || 'null'); } catch (e) { return null; }
+}
 async function start() {
   if (!S.key) return renderKey();
+  const pre = PARAMS.d || store.get('me');
+  const c = readCache();
+  // 1) show the last known screen immediately
+  if (c && c.cfg && pre && c.me === pre) {
+    S.cfg = c.cfg; S.me = pre; S.orders = c.orders || []; S.date = S.cfg.date;
+    renderMain();
+  }
+  // 2) one request for settings + orders
+  let b;
   try {
-    S.cfg = await api('config');
+    b = await api('boot', { driver: pre || '' });
   } catch (e) {
+    if (S.cfg) return toast(String(e.message || e));
     store.set('key', ''); S.key = '';
     return renderKey(String(e.message || e));
   }
-  S.date = S.cfg.date;
+  const fresh = !S.cfg || S.cfg.date !== b.date;
+  S.cfg = { drivers: b.drivers, companies: b.companies, reasons: b.reasons, day: b.day, date: b.date };
+  if (fresh) S.date = S.cfg.date;
   const all = S.cfg.drivers.concat(S.cfg.companies);
-  const pre = PARAMS.d || store.get('me');
-  if (pre && all.indexOf(pre) >= 0) { S.me = pre; store.set('me', pre); }
-  S.me ? renderMain() : renderLogin();
+  if (pre && all.indexOf(pre) >= 0) {
+    store.set('me', pre);
+    const first = !S.me;
+    S.me = pre; S.orders = b.orders; S.loadedAt = Date.now();
+    setCounts(); saveCache();
+    if (first) renderMain(); else { drawTabs(); if (S.tab === 'new' || S.tab === 'mine') drawOrders(); }
+  } else {
+    S.me = ''; renderLogin();
+  }
 }
 
 function renderKey(err) {
@@ -232,7 +289,7 @@ function renderLogin() {
   $('app').innerHTML = '<div class="login"><h1>Хүргэлт</h1><p>Нэрээ сонгоно уу</p><div class="sec">ЖОЛООЧ</div>' +
     S.cfg.drivers.map((n) => p(n)).join('') +
     (S.cfg.companies.length ? '<div class="sec">ХҮРГЭЛТИЙН КОМПАНИ</div>' + S.cfg.companies.map((n) => p(n, 1)).join('') : '') + '</div>';
-  $('app').querySelectorAll('.person').forEach((b) => (b.onclick = () => { S.me = b.dataset.n; store.set('me', S.me); renderMain(); }));
+  $('app').querySelectorAll('.person').forEach((b) => (b.onclick = () => { S.me = b.dataset.n; store.set('me', S.me); S.orders = []; renderMain(); }));
 }
 
 const isCo = () => S.cfg.companies.indexOf(S.me) >= 0;
@@ -260,6 +317,10 @@ function drawTabs() {
 }
 function go(t) {
   S.tab = t; drawTabs(); window.scrollTo(0, 0);
+  if ((t === 'new' || t === 'mine') && (S.orders.length || S.loadedAt)) {
+    setCounts(); drawTabs(); drawOrders();
+    return Date.now() - (S.loadedAt || 0) > 8000 ? loadOrders(true) : null;   // just loaded → no second request
+  }
   $('view').innerHTML = '<div class="loading"><span class="spin"></span></div>';
   if (t === 'new' || t === 'mine') loadOrders();
   else if (t === 'settle') loadSettle();
@@ -268,10 +329,15 @@ function go(t) {
 }
 
 // ---------- orders ----------
+function setCounts() {
+  S.counts = { n: S.orders.filter((o) => o.status === 'Захиалсан').length,
+               m: S.orders.filter((o) => o.driver === S.me && (o.status === 'Хүргэлтэнд' || o.paid === UNPAID)).length };
+}
 async function loadOrders(quiet) {
   try {
     const d = await api('orders', { driver: S.me });
-    S.orders = d.orders;
+    S.orders = d.orders; S.loadedAt = Date.now();
+    saveCache();
     S.counts = { n: d.orders.filter((o) => o.status === 'Захиалсан').length,
                  m: d.orders.filter((o) => o.driver === S.me && (o.status === 'Хүргэлтэнд' || o.paid === UNPAID)).length };
     drawTabs();
@@ -290,6 +356,8 @@ function drawOrders() {
     html += '<div class="chips">' + [['all', 'Бүгд ' + pool.length], ['city', 'Хот ' + city.length], ['country', 'Орон нутаг ' + cn.length]]
       .map(([k, l]) => '<button class="chip' + (S.area === k ? ' on' : '') + '" data-a="' + k + '">' + l + '</button>').join('') + '</div>';
     html += list.length ? list.map(card).join('') : '<div class="empty">Одоогоор шинэ захиалга алга</div>';
+  } else if (isCo()) {
+    return drawCompanyList(mine);
   } else {
     const act = mine.filter((o) => o.status === 'Хүргэлтэнд');
     const unp = mine.filter((o) => o.paid === UNPAID);
@@ -311,13 +379,73 @@ function drawOrders() {
   $('view').querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => onAct(b.dataset.act, b.dataset.id)));
 }
 
+// Zipost: one row per order, like their own system
+function drawCompanyList(mine) {
+  const order = { 'Хүргэлтэнд': 0, 'Хүргэж чадаагүй': 1, 'Хүргэсэн': 2 };
+  const list = mine.slice().sort((a, b) => (order[a.status] - order[b.status]) || (a.no - b.no));
+  const dot = (st) => st === 'Хүргэсэн' ? 'var(--green)' : st === 'Хүргэж чадаагүй' ? 'var(--red)' : 'var(--amber)';
+  const label = (st) => st === 'Хүргэсэн' ? 'Хүргэгдсэн' : st === 'Хүргэж чадаагүй' ? 'Хүргэж чадаагүй' : 'Хүргэлтэнд гарсан';
+  const sum = list.reduce((a, o) => a + Number(o.price || 0), 0);
+  let h = '<div class="zhead"><b>' + esc(S.cfg.date.replace(/-/g, '.')) + '</b><span>' + esc(S.me) + '</span></div><div class="zt">' +
+    '<div class="zr h"><span>Төлөв</span><span>Утас</span><span>Хаяг</span><span style="text-align:right">Дүн</span></div>';
+  h += list.length ? list.map((o) => '<div class="zr">' +
+    '<button class="zs" data-act="zstatus" data-id="' + esc(o.id) + '"><i style="background:' + dot(o.status) + '"></i>' + label(o.status) + ' ▾</button>' +
+    '<a class="zph" href="tel:' + esc(o.phones[0] || '') + '">' + esc(o.phones[0] || '') + '</a>' +
+    '<span class="za" title="' + esc(o.address) + '">' + esc(cap(o.product)) + (o.address ? ' · ' + esc(o.address) : '') + (o.note ? ' · <span style="color:var(--red)">' + esc(o.note) + '</span>' : '') + '</span>' +
+    '<button class="zp' + (o.price ? '' : ' none') + '" data-act="zprice" data-id="' + esc(o.id) + '">' + (o.price ? money(o.price).replace('₮', '.00') : '+ дүн') + '</button></div>').join('')
+    : '<div class="zr"><span style="color:var(--sub)">Одоогоор захиалга аваагүй байна</span></div>';
+  h += '<div class="zf"><span>' + list.length + ' мөр</span><span>' + money(sum).replace('₮', '.00') + '</span></div></div>';
+  h += '<a class="excel" target="_blank" href="' + esc(EXEC + '?key=' + encodeURIComponent(S.key) + '&action=export&format=list&date=' + S.cfg.date +
+    '&driver=' + encodeURIComponent(S.me)) + '">⬇ Excel татах</a>';
+  $('view').innerHTML = h;
+  $('view').querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => onAct(b.dataset.act, b.dataset.id)));
+}
+
+function zStatusSheet(o) {
+  const opts = [];
+  if (o.status !== 'Хүргэлтэнд') opts.push(['reopen', 'Хүргэлтэнд гарсан', 'var(--amber)']);
+  if (o.status !== 'Хүргэсэн') opts.push(['done', '✓ Хүргэгдсэн', 'var(--green)']);
+  if (o.status === 'Хүргэлтэнд') opts.push(['fail', 'Хүргэж чадаагүй', 'var(--red)']);
+  if (o.status === 'Хүргэлтэнд') opts.push(['release', 'Буцааж өгөх (бусад авах боломжтой)', 'var(--sub)']);
+  openSheet('<h3>Төлөв өөрчлөх</h3><div class="sub">#' + esc(o.no) + ' · ' + esc(cap(o.product)) + ' · ' + esc(o.phones[0] || '') + '</div>' +
+    opts.map(([k, l, c]) => '<button class="reason" data-z="' + k + '" style="color:' + c + '">' + l + '</button>').join(''));
+  $('sheet').querySelectorAll('[data-z]').forEach((b) => (b.onclick = async () => {
+    const k = b.dataset.z;
+    if (k === 'fail') return failSheet(o);
+    if (k === 'done') {
+      if (!o.price) return zPriceSheet(o, true);
+      closeSheet(); const r = await run('done', o.id, { price: o.price }); if (r) toast('Хүргэгдсэн ✓'); return;
+    }
+    closeSheet();
+    const r = await run(k, o.id);
+    if (r) toast(k === 'reopen' ? 'Хүргэлтэнд гарсан болголоо' : 'Буцааж өглөө');
+  }));
+}
+
+function zPriceSheet(o, thenDone) {
+  openSheet('<h3>' + (thenDone ? 'Дүн оруулаад хүргэгдсэн болгох' : 'Дүн') + '</h3><div class="sub">#' + esc(o.no) + ' · ' + esc(cap(o.product)) + '</div>' +
+    '<div class="pricebox"><input id="zp" inputmode="numeric" placeholder="0" value="' + esc(o.price ? Number(o.price).toLocaleString('en-US') : '') + '"><b>₮</b></div>' +
+    '<div style="height:12px"></div><button class="big" id="zok" style="background:' + (thenDone ? 'var(--green)' : 'var(--brand)') + '">' + (thenDone ? '✓ Хүргэгдсэн' : 'Хадгалах') + '</button>');
+  const inp = $('zp');
+  inp.oninput = () => { const c = inp.value.replace(/[^\d]/g, ''); inp.value = c ? Number(c).toLocaleString('en-US') : ''; };
+  setTimeout(() => inp.focus(), 250);
+  $('zok').onclick = async () => {
+    const c = inp.value.replace(/[^\d]/g, '');
+    if (!c) return toast('Үнийн дүн оруулна уу');
+    closeSheet();
+    const r = thenDone ? await run('done', o.id, { price: c }) : await run('setPrice', o.id, { price: c });
+    if (r) toast(thenDone ? 'Хүргэгдсэн ✓' : 'Дүн хадгаллаа');
+  };
+}
+
 function card(o) {
   const st = ST[o.status] || ST['Захиалсан'];
   const fin = o.status === 'Хүргэсэн' || o.status === 'Хүргэж чадаагүй';
   const acc = S.tab === 'mine' ? st[1] : o.carried ? 'var(--violet)' : 'var(--blue)';
   const id = esc(o.id);
   let h = '<div class="card' + (fin ? ' dim' : '') + '"><div class="acc" style="background:' + acc + '"></div><div class="bd"><div class="top">' +
-    '<span class="no">#' + esc(o.no) + '</span><span class="prod">' + esc(cap(o.product) || '—') + '</span>';
+    '<span class="no">#' + esc(o.no) + '</span><span class="prod">' + esc(cap(o.product) || '—') + '</span>' +
+    (o.price && o.status !== 'Хүргэсэн' ? '<span class="price" style="color:var(--ink)">' + money(o.price) + '</span>' : '');
   if (o.area) h += '<span class="tag"' + (o.area === 'Орон нутаг' ? ' style="background:var(--amberSoft);color:var(--amber)"' : '') + '>' + esc(o.area) + '</span>';
   if (S.tab === 'mine' && fin) h += '<span class="tag" style="background:' + st[2] + ';color:' + st[1] + '">' + st[0] + '</span>';
   h += '</div>';
@@ -347,10 +475,19 @@ async function run(action, id, extra) {
 async function onAct(a, id) {
   const o = S.orders.find((x) => x.id === id);
   if (!o) return;
-  if (a === 'take') { const r = await run('take', id); if (r) toast('Авлаа · Миний хэсэгт орлоо'); }
+  if (a === 'take') {
+    // move it right away; the server confirms in the background
+    o.status = 'Хүргэлтэнд'; o.driver = S.me; setCounts(); drawTabs(); drawOrders();
+    toast('Авлаа · Миний хэсэгт орлоо');
+    try { await api('take', { driver: S.me, id }); }
+    catch (e) { toast(String(e.message || e)); }
+    loadOrders(true);
+  }
   else if (a === 'release') { await run('release', id); toast('Буцааж өглөө'); }
   else if (a === 'done') doneSheet(o);
   else if (a === 'paid') paidSheet(o);
+  else if (a === 'zstatus') zStatusSheet(o);
+  else if (a === 'zprice') zPriceSheet(o, false);
   else if (a === 'fail') failSheet(o);
   else if (a === 'sms') {
     try { const r = await api('message', { id }); smsSheet(r.sms); } catch (e) { toast(String(e.message || e)); }
@@ -484,24 +621,47 @@ async function loadReport() {
   catch (e) { return toast(String(e.message || e)); }
   if (S.tab !== 'report') return;
   const sm = rep.summary, people = S.cfg.drivers.concat(S.cfg.companies);
+  const done = rep.rows.filter((r) => r.status === 'Хүргэсэн');
+  const todo = rep.rows.filter((r) => r.status === 'Хүргэлтэнд');
+  const other = rep.rows.filter((r) => r.status === 'Хүргэж чадаагүй' || r.status === LATER);
+  const sum = done.reduce((a, r) => a + Number(r.price || 0), 0);
+  const detail = (r) => '<div class="xd">' + esc(r.time || '') + (r.phone ? ' · ' + esc(r.phone) : '') + (r.address ? '<br>' + esc(r.address) : '') +
+    (r.pay ? '<br>' + esc(r.pay) + (r.paid ? ' · ' + esc(r.paid) : '') : '') + (r.note ? '<br><span style="color:var(--red)">' + esc(r.note) + '</span>' : '') + '</div>';
+
   let h = dateBar('rd') + '<div class="chips">' + [['', 'Бүгд']].concat(people.map((n) => [n, n]))
     .map(([k, l]) => '<button class="chip' + (S.who === k ? ' on' : '') + '" data-w="' + esc(k) + '">' + esc(l) + '</button>').join('') + '</div>';
-  h += '<div class="tiles">' + [[sm.done, 'Хүргэсэн', 'var(--green)'], [sm.failed, 'Чадаагүй', 'var(--red)'], [sm.taken, 'Хүргэлтэнд', 'var(--amber)'], [sm.later, 'Дараа', 'var(--violet)']]
-    .map(([n, l, c]) => '<div class="tile"><b style="color:' + c + '">' + n + '</b><small>' + l + '</small></div>').join('') + '</div>';
-  h += '<div class="money"><div>Хүргэсэн захиалгын дүн<small>Бэлэн ' + money(sm.cash) + ' · Дансаар ' + money(sm.bank) + (sm.unpaid ? ' · <b style="color:var(--red)">Төлөгдөөгүй ' + money(sm.unpaid) + '</b>' : '') + '</small></div><b>' + money(sm.money) + '</b></div>';
+
+  // 1) delivered: product, price, driver + sum
+  h += '<div class="rsec"><b style="color:var(--green)">ХҮРГЭСЭН</b><span>' + done.length + ' захиалга</span></div><div class="rt">';
+  h += '<div class="rr h"><span>№</span><span>Бараа</span><span style="text-align:right">Үнэ</span><span>Жолооч</span></div>';
+  h += done.length ? done.map((r) => '<div class="rr x"><span style="color:var(--muted)">' + esc(r.no) + '</span><span class="pn">' + esc(cap(r.product)) + '</span><span class="pr"' +
+    (r.paid === UNPAID ? ' style="color:var(--red)" title="Төлбөр төлөөгүй"' : '') + '>' + money(r.price) +
+    '</span><span class="dv">' + esc(r.driver) + '</span>' + detail(r) + '</div>').join('')
+    : '<div class="rr"><span></span><span style="color:var(--sub)">Хүргэсэн захиалга алга</span></div>';
+  h += '<div class="rsum"><div>Нийт дүн<small>Бэлэн ' + money(sm.cash) + ' · Дансаар ' + money(sm.bank) + (sm.company ? ' · Компани ' + money(sm.company) : '') +
+    (sm.unpaid ? ' · <span style="color:#FCA5A5">Төлөгдөөгүй ' + money(sm.unpaid) + ' (улаан үнэтэй)</span>' : '') + '</small></div><b>' + money(sum) + '</b></div></div>';
+
+  // 2) still to deliver
+  h += '<div class="rsec"><b style="color:var(--amber)">ХҮРГЭХ</b><span>' + todo.length + ' захиалга</span></div><div class="rt">';
+  h += todo.length ? '<div class="rr h"><span>№</span><span>Бараа</span><span style="text-align:right">Авсан</span><span>Жолооч</span></div>' +
+    todo.map((r) => '<div class="rr x"><span style="color:var(--muted)">' + esc(r.no) + '</span><span class="pn">' + esc(cap(r.product)) + '</span><span class="pr" style="font-weight:600;color:var(--sub)">' +
+      esc(r.takenAt ? r.takenAt.slice(0, 5) : '') + '</span><span class="dv">' + esc(r.driver) + '</span>' + detail(r) + '</div>').join('')
+    : '<div class="rr"><span></span><span style="color:var(--sub)">Хүргэх захиалга алга</span></div>';
+  h += '</div>';
+
+  // 3) couldn't deliver / later
+  if (other.length) {
+    h += '<div class="rsec"><b style="color:var(--red)">ЧАДААГҮЙ · ДАРАА</b><span>' + other.length + ' захиалга</span></div><div class="rt">' +
+      other.map((r) => '<div class="rr x"><span style="color:var(--muted)">' + esc(r.no) + '</span><span class="pn">' + esc(cap(r.product)) + '</span><span class="pr" style="font-weight:600;color:' +
+        (r.status === LATER ? 'var(--violet)' : 'var(--red)') + '">' + (r.status === LATER ? 'Дараа' : 'Чадаагүй') + '</span><span class="dv">' + esc(r.driver || '—') + '</span>' +
+        (r.note ? '<span class="sm">' + esc(r.note) + '</span>' : '') + detail(r) + '</div>').join('') + '</div>';
+  }
+
   h += '<a class="excel" target="_blank" href="' + esc(EXEC + '?key=' + encodeURIComponent(S.key) + '&action=export&date=' + S.date + (S.who ? '&driver=' + encodeURIComponent(S.who) : '')) + '">⬇ Excel татах</a>';
-  h += '<div class="th"><span>Цаг</span><span>№</span><span>Жолооч</span><span style="text-align:right">Төлөв</span></div><div>';
-  h += rep.rows.length ? rep.rows.map((r) => {
-    const st = ST[r.status] || ST['Захиалсан'];
-    return '<div class="tr"><span style="color:var(--sub)">' + esc(r.time || '—') + '</span><b>' + esc(r.no) + '</b><span>' + esc(r.driver || '—') + '</span>' +
-      '<span class="st tag" style="background:' + st[2] + ';color:' + st[1] + '">' + st[0] + '</span><div class="det"><b>' + esc(cap(r.product)) + '</b> ' + esc(r.phone) +
-      (r.address ? '<br>' + esc(r.address) : '') + (r.price ? '<br>Үнэ: ' + money(r.price) + (r.pay ? ' · ' + esc(r.pay) : '') + (r.paid ? ' · ' + esc(r.paid) : '') : '') +
-      (r.note ? '<br><span style="color:var(--red)">' + esc(r.note) + '</span>' : '') + '</div></div>';
-  }).join('') : '<div class="empty" style="margin-top:20px">Энэ өдөр бүртгэл алга</div>';
-  $('view').innerHTML = h + '</div>';
+  $('view').innerHTML = h;
   bindDate('rd', loadReport);
   $('view').querySelectorAll('.chip').forEach((b) => (b.onclick = () => { S.who = b.dataset.w; loadReport(); }));
-  $('view').querySelectorAll('.tr').forEach((r) => (r.onclick = () => r.classList.toggle('open')));
+  $('view').querySelectorAll('.rr.x').forEach((r) => (r.onclick = () => r.classList.toggle('open')));
 }
 
 // ---------- Бензин ----------
