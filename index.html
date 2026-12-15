@@ -155,6 +155,8 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .zpay .sq{display:inline-block;width:11px;height:11px;border-radius:3px;background:#F97316;margin-right:6px;vertical-align:-1px}
 .zsum{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 4px 2px;font-size:13px;color:var(--sub)}
 .zsum span{display:inline-flex;align-items:center;gap:6px}.zsum i{width:10px;height:10px;border-radius:50%;display:inline-block}.zsum b{color:var(--ink)}
+.swapbtn{display:block;width:100%;margin:10px 0 2px;padding:11px 12px;border-radius:12px;border:1.5px dashed #C4B5FD;background:#F5F3FF;color:#6D28D9;font-weight:700;font-size:14.5px;text-align:left}
+.swapbtn small{display:block;font-weight:500;font-size:12px;color:#7C3AED;margin-top:2px}
 .zsend.off{background:var(--bg);color:var(--sub);font-weight:700}
 .zq{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
 .zq.skip{opacity:.55}
@@ -237,6 +239,7 @@ const ST = {
 };
 const LATER = 'Дараа хүргэнэ';
 const PAID = 'Төлбөр төлсөн', UNPAID = 'Төлбөр төлөөгүй';
+const KINDS = ['Солилт/Буцаалт', 'Солилт', 'Буцаалт'];   // exchange / return: delivered, no money, not counted
 const S = { key: '', me: '', cfg: null, tab: 'new', area: 'all', orders: [], busy: '', date: '', who: '', counts: { n: 0, m: 0 } };
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -438,7 +441,7 @@ function drawOrders() {
     const act = mine.filter((o) => o.status === 'Хүргэлтэнд');
     const unp = mine.filter((o) => o.paid === UNPAID);
     const fin = mine.filter((o) => o.status !== 'Хүргэлтэнд' && o.paid !== UNPAID && o.doneDay === S.cfg.date);
-    const dn = mine.filter((o) => o.status === 'Хүргэсэн' && o.doneDay === S.cfg.date).length;
+    const dn = mine.filter((o) => o.status === 'Хүргэсэн' && !o.kind && o.doneDay === S.cfg.date).length;
     const fl = mine.filter((o) => o.status === 'Хүргэж чадаагүй').length;
     html += mdayBar() + '<div class="stats"><div class="stat"><b style="color:var(--amber)">' + act.length + '</b><small>Хүргэх</small></div>' +
       '<div class="stat"><b style="color:var(--green)">' + dn + '</b><small>Хүргэсэн</small></div>' +
@@ -477,7 +480,7 @@ function drawCompanyList(mine) {
   const list = mine.slice().sort((a, b) => (order[a.status] - order[b.status]) || (a.no - b.no));
   const dot = (st) => st === 'Хүргэсэн' ? 'var(--green)' : st === 'Хүргэж чадаагүй' ? 'var(--red)' : 'var(--amber)';
   const label = (st) => st === 'Хүргэсэн' ? 'Хүргэгдсэн' : st === 'Хүргэж чадаагүй' ? 'Хүргэж чадаагүй' : 'Хүргэлтэнд гарсан';
-  const sum = list.reduce((a, o) => a + Number(o.price || 0), 0);
+  const sum = list.reduce((a, o) => a + (o.kind ? 0 : Number(o.price || 0)), 0);   // exchange / return: no money
   const unsent = list.filter((o) => o.status === 'Хүргэлтэнд' && !o.zsid && !o.zstat).length;
   const openN = list.filter((o) => o.status === 'Хүргэлтэнд').length;
   let h = pastDay() ? '' : '<button class="zsend' + (unsent ? '' : ' off') + '" id="zsend">' + (unsent ? '🚚 Zipost-д илгээх (' + unsent + ')' : '✓ Бүгд Zipost-д илгээгдсэн') + '</button>';
@@ -489,7 +492,7 @@ function drawCompanyList(mine) {
     (o.ours ? '<button class="zo" data-act="zours" data-id="' + esc(o.id) + '" style="background:' + OURS[o.ours][1] + ';color:' + OURS[o.ours][0] + '">● ' + esc(o.ours) + '</button>'
       : '<button class="zo none" data-act="zours" data-id="' + esc(o.id) + '">+ төлөв</button>') +
     '<button class="zph" data-act="zphone" data-id="' + esc(o.id) + '">' + esc(o.phones[0] || '') + '</button>' +
-    '<span class="za" title="' + esc(o.address) + '">' + esc(cap(o.product)) + (o.variant ? ' ' + esc(o.variant) : '') + (o.address ? ' · ' + esc(o.address) : '') + (o.note ? ' · <span style="color:var(--red)">' + esc(o.note) + '</span>' : '') +
+    '<span class="za" title="' + esc(o.address) + '">' + (o.kind ? '<b style="color:#6D28D9">' + '🔄 Солилт/Буцаалт' + '</b> · ' : '') + esc(cap(o.product)) + (o.variant ? ' ' + esc(o.variant) : '') + (o.address ? ' · ' + esc(o.address) : '') + (o.note ? ' · <span style="color:var(--red)">' + esc(o.note) + '</span>' : '') +
     (o.noAddress ? ' · <span style="color:var(--amber);font-weight:700">Хаяггүй</span>' : '') +
     (o.opStatus ? ' · <b style="color:var(--red)">⚠ Оператор: ' + esc(o.opStatus) + '</b>' : '') + '</span>' +
     '<span class="zpw"><button class="zc2' + (o.zcash ? ' on' : '') + '" title="Бэлэн авсан" data-act="zcash" data-id="' + esc(o.id) + '"></button>' +
@@ -571,17 +574,21 @@ function zStatusSheet(o) {
   let h = '<h3>Төлөв өөрчлөх</h3><div class="sub">#' + esc(o.no) + ' · ' + esc(cap(o.product)) + ' · ' + esc(o.phones[0] || '') + '</div>' +
     ZST.map(([c, l, col]) => '<button class="reason" data-z="' + c + '" style="display:flex;align-items:center;gap:10px' + (c === cur ? ';outline:2px solid ' + col : '') + '">' +
       '<i style="width:12px;height:12px;border-radius:50%;background:' + col + ';flex:none"></i><span style="flex:1">' + l + '</span>' + (c === cur ? '<b style="color:' + col + '">✓</b>' : '') + '</button>').join('');
+  h += '<button class="swapbtn" data-kind="' + (o.kind ? '' : 'Солилт/Буцаалт') + '">' + (o.kind ? '✕ Солилт/Буцаалт тэмдэглэгээг арилгах' : '🔄 Бараа сольсон эсвэл буцааж авах<small>Үнэгүй · тооцоо, төлбөрт орохгүй</small>') + '</button>';
   if (o.status === 'Хүргэлтэнд' && !o.zsid && !o.zstat) h += '<button class="reason" data-z="release" style="color:var(--sub);text-align:center">Буцааж өгөх (бусад авах боломжтой)</button>';
   else if (o.status === 'Хүргэлтэнд' && o.zsid) h += '<button class="reason" data-z="zcancel" style="color:var(--red);text-align:center">Zipost-оос цуцлаад буцааж өгөх<small style="display:block;color:var(--sub);font-weight:500;font-size:12px">Zipost хүлээн аваагүй бол л болно</small></button>';
   else if (o.status === 'Хүргэлтэнд') h += '<button class="reason" data-z="release" style="color:var(--sub);text-align:center">Буцааж өгөх (Zipost-д өгсөн бол тэндээс устгана уу)</button>';
   openSheet(h);
+  $('sheet').querySelectorAll('[data-kind]').forEach((b) => (b.onclick = () => {
+    closeSheet(); run('setKind', o.id, { kind: b.dataset.kind }); toast(b.dataset.kind ? 'Солилт/Буцаалт' : 'Энгийн захиалга');
+  }));
   $('sheet').querySelectorAll('[data-z]').forEach((b) => (b.onclick = async () => {
     const k = b.dataset.z;
     if (k === 'release') { closeSheet(); const r = await run('release', o.id); if (r) toast('Буцааж өглөө'); return; }
     if (k === 'zcancel') { closeSheet(); const r = await run('zpCancel', o.id); if (r) toast('Zipost-оос цуцалж, буцааж өглөө'); return; }
     const c = Number(k);
     if (c === cur) return closeSheet();
-    if (c === 20 && !o.price) return zPriceSheet(o, true);
+    if (c === 20 && !o.price && !o.kind) return zPriceSheet(o, true);
     closeSheet();
     const r = await run('zpSetStatus', o.id, { code: c });
     if (r) toast(ZST.find((z) => z[0] === c)[1]);
@@ -637,10 +644,11 @@ function card(o) {
   let h = '<div class="card' + (fin ? ' dim' : '') + '"><div class="acc" style="background:' + acc + '"></div><div class="bd"><div class="top">' +
     '<span class="no">#' + esc(o.no) + '</span><span class="prod">' + esc(cap(o.product) || '—') + '</span>' +
     (o.variant ? '<span class="vtag">' + esc(o.variant) + '</span>' : '') + '<span class="sp"></span>' +
-    (o.price && o.status !== 'Хүргэсэн' ? '<span class="price" style="color:var(--ink)">' + money(o.price) + '</span>' : '');
+    (o.price && o.status !== 'Хүргэсэн' && !o.kind ? '<span class="price" style="color:var(--ink)">' + money(o.price) + '</span>' : '');
   if (o.area) h += '<span class="tag"' + (o.area === 'Орон нутаг' ? ' style="background:var(--amberSoft);color:var(--amber)"' : '') + '>' + esc(o.area) + '</span>';
   if (S.tab === 'mine' && fin) h += '<span class="tag" style="background:' + st[2] + ';color:' + st[1] + '">' + st[0] + '</span>';
   if (o.noAddress) h += '<span class="tag" style="background:var(--amberSoft);color:var(--amber)">Хаяггүй</span>';
+  if (o.kind) h += '<span class="tag" style="background:#EDE9FE;color:#6D28D9">' + '🔄 Солилт/Буцаалт' + '</span>';
   const na = o.status === 'Хүргэлтэнд' && o.note ? (String(o.note).match(/Утсаа аваагүй \d\d:\d\d/g) || []) : [];
 
   h += '</div>';
@@ -659,6 +667,7 @@ function card(o) {
   else if (S.tab === 'new') h += '<button class="btn take" data-act="take" data-id="' + id + '">Авах</button>';
   else if (o.status === 'Хүргэлтэнд') h += '<button class="ghost" data-act="release" data-id="' + id + '">↩</button><button class="btn no-btn" data-act="fail" data-id="' + id + '">✕</button><button class="btn ok" data-act="done" data-id="' + id + '">✓ Хүргэсэн</button>';
   else if (o.status === 'Хүргэж чадаагүй') h += '<button class="ghost" style="width:auto;padding:0 12px;font-size:13px;font-weight:700" data-act="undo" data-id="' + id + '">↶ Буцаах</button>';
+  else if (o.status === 'Хүргэсэн' && o.kind) h += '<button class="ghost" title="Буцаах" data-act="undo" data-id="' + id + '">↶</button><span class="price" style="color:#6D28D9">төлбөргүй</span>';
   else if (o.status === 'Хүргэсэн') h += '<button class="ghost" title="Буцаах" data-act="undo" data-id="' + id + '">↶</button>' + (o.price ? '<span class="price">' + money(o.price) + '</span>' : '') +
     '<button class="paybtn ' + (o.paid === UNPAID ? 'un' : 'ok') + '" data-act="paid" data-id="' + id + '">' + (o.paid === UNPAID ? 'Төлбөр төлөөгүй' : '✓ Төлсөн') + '</button>' +
     (o.pay === 'Дансаар' ? '<button class="btn" style="background:var(--brandSoft);color:var(--brand)" data-act="sms" data-id="' + id + '">SMS</button>' : '');
@@ -670,7 +679,8 @@ function card(o) {
 function applyLocal(action, o, x) {
   const now = S.cfg.date, hm = new Date().toTimeString().slice(0, 5);
   const fin = (st) => { o.status = st; o.doneDay = now; };
-  if (action === 'done') { fin('Хүргэсэн'); if (x.price) o.price = String(x.price); o.pay = x.pay || o.pay; o.paid = x.pay === 'Дансаар' ? UNPAID : PAID; }
+  if (action === 'done') { fin('Хүргэсэн'); if (x.price) o.price = String(x.price); o.pay = x.pay || o.pay; o.paid = x.pay === 'Дансаар' ? UNPAID : PAID; if (KINDS.includes(x.pay)) o.kind = x.pay; }
+  else if (action === 'setKind') o.kind = x.kind;
   else if (action === 'failed') {
     if (x.note === NOANS) o.note = (o.note ? o.note + '; ' : '') + NOANS + ' ' + hm;
     else if (x.note === LATER) { o.driver = ''; o.status = 'Дараа хүргэнэ'; }
@@ -678,7 +688,7 @@ function applyLocal(action, o, x) {
   }
   else if (action === 'release' || action === 'zpCancel') { o.driver = ''; o.status = 'Захиалсан'; o.zsid = ''; o.zstat = ''; }
   else if (action === 'setPaid') o.paid = x.paid ? PAID : UNPAID;
-  else if (action === 'reopen') { o.status = 'Хүргэлтэнд'; o.paid = ''; }
+  else if (action === 'reopen') { o.status = 'Хүргэлтэнд'; o.paid = ''; o.kind = ''; }
   else if (action === 'setPrice') o.price = String(x.price);
   else if (action === 'zpSetStatus') {
     const c = Number(x.code); o.zstat = c + ' ';
@@ -757,13 +767,14 @@ $('shade').onclick = closeSheet;
 function doneSheet(o) {
   let pay = 'Бэлэн';
   openSheet('<h3>Хүргэсэн гэж тэмдэглэх</h3><div class="sub">#' + esc(o.no) + ' · ' + esc(cap(o.product)) + (o.variant ? ' ' + esc(o.variant) : '') + ' · ' + esc(o.phones.map(fmtPh).join(', ')) + '</div>' +
-    '<div class="lbl">ТӨЛБӨРИЙН ДҮН</div><div class="pricebox"><input id="pr" inputmode="numeric" placeholder="0" value="' + esc(o.price || '') + '"><b>₮</b></div>' +
+    '<div id="pwrap"><div class="lbl">ТӨЛБӨРИЙН ДҮН</div><div class="pricebox"><input id="pr" inputmode="numeric" placeholder="0" value="' + esc(o.price || '') + '"><b>₮</b></div></div>' +
     '<div class="lbl">ХЭРХЭН ТӨЛСӨН</div><div class="seg"><button data-p="Бэлэн" class="on">💵 Бэлэн</button><button data-p="Дансаар">🏦 Дансаар</button></div>' +
+    '<button class="swapbtn" id="swap">🔄 Бараа сольсон эсвэл буцааж авсан<small>Үнэгүй · хүргэлт, тооцоо, бензинд орохгүй</small></button>' +
     '<div class="hint" id="hint"></div><button class="big" id="go1" style="background:var(--green)"></button><button class="alt" id="go2"></button>');
   const pr = $('pr');
   const clean = () => pr.value.replace(/[^\d]/g, '');
   const sync = () => {
-    $('sheet').querySelectorAll('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.p === pay));
+    $('sheet').querySelectorAll('[data-p]').forEach((b) => b.classList.toggle('on', b.dataset.p === pay));
     $('hint').textContent = pay === 'Бэлэн' ? 'Бэлэн мөнгийг өдрийн төгсгөлд тооцоонд тушаана.' : 'Дансны дугаар болон дүнг харилцагч руу SMS-ээр илгээнэ.';
     $('go1').textContent = pay === 'Бэлэн' ? '✓ Хүргэсэн' : '✓ Хүргэсэн · SMS илгээх';
     $('go2').textContent = pay === 'Бэлэн' ? '' : 'SMS-гүйгээр хадгалах';
@@ -772,7 +783,8 @@ function doneSheet(o) {
   };
   pr.oninput = () => { const c = clean(); pr.value = c ? Number(c).toLocaleString('en-US') : ''; sync(); };
   if (pr.value) pr.oninput();
-  $('sheet').querySelectorAll('.seg button').forEach((b) => (b.onclick = () => { pay = b.dataset.p; sync(); }));
+  $('sheet').querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { pay = b.dataset.p; sync(); }));
+  $('swap').onclick = () => { closeSheet(); toast('Хүргэсэн ✓ · Солилт/Буцаалт'); run('done', o.id, { pay: 'Солилт/Буцаалт' }); };
   const submit = async (sms) => {
     if (!clean()) return toast('Үнийн дүн оруулна уу');
     closeSheet();
@@ -875,8 +887,9 @@ async function loadReport() {
   catch (e) { return toast(String(e.message || e)); }
   if (S.tab !== 'report') return;
   const sm = rep.summary, people = S.cfg.drivers.concat(S.cfg.companies);
-  const done = rep.rows.filter((r) => r.status === 'Хүргэсэн');
-  const todo = rep.rows.filter((r) => r.status === 'Хүргэлтэнд');
+  const done = rep.rows.filter((r) => r.status === 'Хүргэсэн' && !r.kind);
+  const swaps = rep.rows.filter((r) => r.kind);
+  const todo = rep.rows.filter((r) => r.status === 'Хүргэлтэнд' && !r.kind);
   const other = rep.rows.filter((r) => r.status === 'Хүргэж чадаагүй' || r.status === LATER);
   const sum = done.reduce((a, r) => a + Number(r.price || 0), 0);
   const detail = (r) => '<div class="xd">' + esc(r.time || '') + (r.phone ? ' · ' + esc(r.phone) : '') + (r.address ? '<br>' + esc(r.address) : '') +
@@ -903,7 +916,14 @@ async function loadReport() {
     : '<div class="rr"><span></span><span style="color:var(--sub)">Хүргэх захиалга алга</span></div>';
   h += '</div>';
 
-  // 3) couldn't deliver / later
+  // 3) exchanges / returns: delivered, no money, not counted
+  if (swaps.length) {
+    h += '<div class="rsec"><b style="color:#6D28D9">СОЛИЛТ / БУЦААЛТ</b><span>' + swaps.length + ' захиалга · тооцоонд орохгүй</span></div><div class="rt">' +
+      swaps.map((r) => '<div class="rr x"><span style="color:var(--muted)">' + esc(r.no) + '</span><span class="pn">' + esc(cap(r.product)) + (r.variant ? ' <small style="color:var(--sub)">' + esc(r.variant) + '</small>' : '') + '</span><span class="pr" style="font-weight:600;color:#6D28D9">' +
+        esc(r.kind) + (r.status !== 'Хүргэсэн' ? ' · хүргэх' : '') + '</span><span class="dv">' + esc(r.driver || '—') + '</span>' + detail(r) + '</div>').join('') + '</div>';
+  }
+
+  // 4) couldn't deliver / later
   if (other.length) {
     h += '<div class="rsec"><b style="color:var(--red)">ЧАДААГҮЙ · ДАРАА</b><span>' + other.length + ' захиалга</span></div><div class="rt">' +
       other.map((r) => '<div class="rr x"><span style="color:var(--muted)">' + esc(r.no) + '</span><span class="pn">' + esc(cap(r.product)) + '</span><span class="pr" style="font-weight:600;color:' +
