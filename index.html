@@ -87,7 +87,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 
 .shade{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:20;display:none}
 .shade.on{display:block}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--card);border-radius:20px 20px 0 0;padding:14px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .2s;max-width:640px;margin:0 auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--card);border-radius:20px 20px 0 0;padding:14px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .2s;max-width:640px;margin:0 auto;max-height:88vh;max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .sheet.on{transform:none}
 .grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
 .sheet h3{margin:0;font-size:18px}
@@ -148,6 +148,9 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .zq select{width:100%;padding:9px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:14px;color:var(--ink)}
 .zq .sel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .zq .need{border-color:var(--red);background:var(--redSoft)}
+.zq .zc{width:20px;height:20px;flex:none;accent-color:var(--brand)}
+.zq.off{opacity:.5}
+.zgo-bar{position:sticky;bottom:-18px;background:var(--card);padding:8px 0 4px;margin-top:6px}
 .zr .zp{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;padding:4px 0}
 .zr .zp.none{color:var(--blue);font-weight:600}
 .zr .zph{font-variant-numeric:tabular-nums;color:var(--ink);text-decoration:none}
@@ -436,33 +439,40 @@ async function zSendSheet() {
   let h = '<h3>Zipost-д илгээх</h3><div class="sub">Дүүрэг, хороог шалгаад илгээнэ үү · хүргэлт маргааш</div>';
   if (!r.ready) h += '<div class="opwarn" style="margin-bottom:10px">Zipost API нэвтрэх мэдээлэл тохируулаагүй байна. Zipost-оос API эрх аваад Apps Script-д оруулна.</div>';
   h += rows.map((o) => '<div class="zq' + (o.countryside ? ' skip' : '') + '" data-id="' + esc(o.id) + '">' +
-    '<div class="t"><span class="no">#' + esc(o.no) + '</span><b>' + esc(cap(o.product)) + (o.variant ? ' ' + esc(o.variant) : '') + '</b><span class="sp"></span>' +
+    '<div class="t">' + (o.countryside ? '' : '<input type="checkbox" class="zc"' + (o.guess.horooId ? ' checked' : '') + '>') + '<span class="no">#' + esc(o.no) + '</span><b>' + esc(cap(o.product)) + (o.variant ? ' ' + esc(o.variant) : '') + '</b><span class="sp"></span>' +
     (o.price ? '<b>' + money(o.price) + '</b>' : '') + '</div>' +
     '<div class="a">' + esc(o.phone) + ' · ' + esc(o.address || '—') + '</div>' +
     (o.countryside ? '<div style="font-size:12.5px;color:var(--amber);font-weight:700">Орон нутаг — API зөвхөн хотын хаяг авна. Excel-ээр эсвэл гараар.</div>'
       : '<div class="sel"><select class="zd' + (o.guess.duuregId ? '' : ' need') + '">' + dOpts(o.guess.duuregId) + '</select>' +
         '<select class="zh' + (o.guess.horooId ? '' : ' need') + '">' + hOpts(o.guess.duuregId, o.guess.horooId) + '</select></div>') + '</div>').join('');
   const sendable = rows.filter((o) => !o.countryside).length;
-  h += '<button class="big" id="zgo" style="background:var(--brand);margin-top:6px"' + (sendable && r.ready ? '' : ' disabled') + '>🚚 Илгээх (' + sendable + ')</button>';
+  h += '<div class="zgo-bar"><button class="big" id="zgo" style="background:var(--brand)"' + (sendable && r.ready ? '' : ' disabled') + '>🚚 Илгээх</button></div>';
   openSheet(h);
+  const picked = () => [...$('sheet').querySelectorAll('.zq')].filter((q) => { const c = q.querySelector('.zc'); return c && c.checked; });
+  const recount = () => {
+    $('sheet').querySelectorAll('.zq').forEach((q) => { const c = q.querySelector('.zc'); if (c) q.classList.toggle('off', !c.checked); });
+    const n = picked().length;
+    if ($('zgo')) { $('zgo').textContent = '🚚 Илгээх (' + n + ')'; $('zgo').disabled = !n || !r.ready; }
+  };
   $('sheet').querySelectorAll('.zq').forEach((q) => {
-    const d = q.querySelector('.zd'), hh = q.querySelector('.zh');
+    const d = q.querySelector('.zd'), hh = q.querySelector('.zh'), c = q.querySelector('.zc');
     if (!d) return;
+    c.onchange = recount;
     d.onchange = () => { hh.innerHTML = hOpts(d.value, 0); d.classList.toggle('need', !d.value); hh.classList.add('need'); };
-    hh.onchange = () => hh.classList.toggle('need', !hh.value);
+    hh.onchange = () => { hh.classList.toggle('need', !hh.value); if (hh.value) c.checked = true; recount(); };
   });
+  recount();
   if (!$('zgo')) return;
   $('zgo').onclick = async () => {
     const items = [];
     let missing = 0;
-    $('sheet').querySelectorAll('.zq').forEach((q) => {
+    picked().forEach((q) => {
       const hh = q.querySelector('.zh');
-      if (!hh) return;
-      if (!hh.value) { missing++; return; }
+      if (!hh.value) { missing++; hh.classList.add('need'); return; }
       items.push({ id: q.dataset.id, horooId: Number(hh.value) });
     });
-    if (missing && !confirmMissing(missing)) return;
-    if (!items.length) return toast('Хороо сонгоно уу');
+    if (missing) return toast(missing + ' сонгосон захиалгад хороо дутуу байна');
+    if (!items.length) return toast('Илгээх захиалгаа сонгоно уу');
     $('zgo').disabled = true; $('zgo').textContent = 'Илгээж байна…';
     try {
       const res = await api('zpSend', { items });
@@ -471,10 +481,6 @@ async function zSendSheet() {
     } catch (e) { $('zgo').disabled = false; $('zgo').textContent = '🚚 Илгээх'; toast(String(e.message || e)); }
     loadOrders(true);
   };
-}
-function confirmMissing(n) {
-  toast(n + ' захиалгад хороо сонгоогүй — эдгээрийг алгасна');
-  return true;
 }
 
 function zStatusSheet(o) {
