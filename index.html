@@ -373,6 +373,7 @@ function setCounts() {
 async function loadOrders(quiet) {
   try {
     const d = await api('orders', { driver: S.me });
+    if (S.pending) return;                       // a change is still saving: its answer brings the list
     S.orders = d.orders; S.loadedAt = Date.now(); S.waiting = d.waiting || 0;
     saveCache();
     S.counts = { n: d.orders.filter((o) => o.status === 'Захиалсан').length,
@@ -593,7 +594,6 @@ function oursSheet(o) {
     (o.ours ? '<button class="reason" data-v="" style="color:var(--sub);text-align:center">Арилгах</button>' : ''));
   $('sheet').querySelectorAll('[data-v]').forEach((b) => (b.onclick = async () => {
     const v = b.dataset.v; closeSheet();
-    o.ours = v; drawOrders();
     const r = await run('zpOurs', o.id, { value: v });
     if (r) toast(v || 'Арилгалаа');
   }));
@@ -663,11 +663,47 @@ function card(o) {
   return h + '</div></div></div>';
 }
 
-async function run(action, id, extra) {
-  S.busy = id; drawOrders();
-  try { return await api(action, Object.assign({ driver: S.me, id }, extra || {})); }
-  catch (e) { toast(String(e.message || e)); return null; }
-  finally { S.busy = ''; await loadOrders(true); if (pastDay()) loadDay(); }
+// Change the screen right away, save in the background (one request: the answer brings the fresh list).
+// wait = true when the caller needs the server's answer (e.g. the SMS text).
+function applyLocal(action, o, x) {
+  const now = S.cfg.date, hm = new Date().toTimeString().slice(0, 5);
+  const fin = (st) => { o.status = st; o.doneDay = now; };
+  if (action === 'done') { fin('Хүргэсэн'); if (x.price) o.price = String(x.price); o.pay = x.pay || o.pay; o.paid = x.pay === 'Дансаар' ? UNPAID : PAID; }
+  else if (action === 'failed') {
+    if (x.note === NOANS) o.note = (o.note ? o.note + '; ' : '') + NOANS + ' ' + hm;
+    else if (x.note === LATER) { o.driver = ''; o.status = 'Дараа хүргэнэ'; }
+    else { fin('Хүргэж чадаагүй'); o.note = (o.note ? o.note + '; ' : '') + x.note; }
+  }
+  else if (action === 'release' || action === 'zpCancel') { o.driver = ''; o.status = 'Захиалсан'; o.zsid = ''; o.zstat = ''; }
+  else if (action === 'setPaid') o.paid = x.paid ? PAID : UNPAID;
+  else if (action === 'reopen') { o.status = 'Хүргэлтэнд'; o.paid = ''; }
+  else if (action === 'setPrice') o.price = String(x.price);
+  else if (action === 'zpSetStatus') {
+    const c = Number(x.code); o.zstat = c + ' ';
+    if (x.price) o.price = String(x.price);
+    if (c === 20) { fin('Хүргэсэн'); o.paid = PAID; } else if ([8, 9, 11, 13].includes(c)) fin('Хүргэж чадаагүй'); else o.status = 'Хүргэлтэнд';
+  }
+  else if (action === 'zpOurs') o.ours = x.value;
+  else if (action === 'zpCash') o.zcash = x.on ? '1' : '';
+}
+function applyList(d) {
+  if (!d || !d.orders) return false;
+  S.orders = d.orders; S.loadedAt = Date.now(); S.waiting = d.waiting || 0; saveCache();
+  S.counts = { n: d.orders.filter((o) => o.status === 'Захиалсан').length,
+               m: d.orders.filter((o) => o.driver === S.me && (o.status === 'Хүргэлтэнд' || o.paid === UNPAID)).length };
+  drawTabs(); if (S.tab === 'new' || S.tab === 'mine') drawOrders();
+  return true;
+}
+S.pending = 0;
+async function run(action, id, extra, wait) {
+  const x = extra || {};
+  const o = S.orders.find((q) => q.id === id) || (S.dayList || []).find((q) => q.id === id);
+  if (o) { applyLocal(action, o, x); setCounts(); drawTabs(); drawOrders(); }
+  S.pending++;
+  const job = api(action, Object.assign({ driver: S.me, id, withOrders: !pastDay() }, x))
+    .then((r) => { S.pending--; if (!S.pending) applyList(r); if (pastDay()) loadDay(); return r; })
+    .catch((e) => { S.pending--; toast(String(e.message || e)); loadOrders(true); if (pastDay()) loadDay(); return null; });
+  return wait ? await job : true;
 }
 async function onAct(a, id) {
   const o = S.orders.find((x) => x.id === id) || (S.dayList || []).find((x) => x.id === id);
@@ -676,9 +712,12 @@ async function onAct(a, id) {
     // move it right away; the server confirms in the background
     o.status = 'Хүргэлтэнд'; o.driver = S.me; setCounts(); drawTabs(); drawOrders();
     toast('Авлаа · Миний хэсэгт орлоо');
-    try { await api('take', { driver: S.me, id }); }
+    S.pending++;
+    let r = null;
+    try { r = await api('take', { driver: S.me, id, withOrders: true }); if (!r.ok) toast(r.error || 'Алдаа'); }
     catch (e) { toast(String(e.message || e)); }
-    loadOrders(true);
+    S.pending--;
+    if (!S.pending && !applyList(r)) loadOrders(true);
   }
   else if (a === 'release') { await run('release', id); toast('Буцааж өглөө'); }
   else if (a === 'done') doneSheet(o);
@@ -687,7 +726,7 @@ async function onAct(a, id) {
   else if (a === 'zprice') zPriceSheet(o, false);
   else if (a === 'zours') oursSheet(o);
   else if (a === 'zphone') phoneSheet(o);
-  else if (a === 'zcash') { const on = !o.zcash; o.zcash = on ? '1' : ''; drawOrders(); const r = await run('zpCash', id, { on }); if (r) toast(on ? 'Бэлэн авсан ✓' : 'Бэлэн авсан арилгалаа'); }
+  else if (a === 'zcash') { const on = !o.zcash; run('zpCash', id, { on }); toast(on ? 'Бэлэн авсан ✓' : 'Бэлэн авсан арилгалаа'); }
   else if (a === 'fail') failSheet(o);
   else if (a === 'undo') undoSheet(o);
   else if (a === 'sms') {
@@ -735,8 +774,9 @@ function doneSheet(o) {
   const submit = async (sms) => {
     if (!clean()) return toast('Үнийн дүн оруулна уу');
     closeSheet();
-    const r = await run('done', o.id, { price: clean(), pay });
-    if (r) { toast('Хүргэсэн ✓'); if (sms && r.sms && r.sms.phones.length) smsSheet(r.sms); }
+    toast('Хүргэсэн ✓');
+    const r = await run('done', o.id, { price: clean(), pay }, sms);
+    if (sms && r && r.sms && r.sms.phones.length) smsSheet(r.sms);
   };
   $('go1').onclick = () => submit(pay === 'Дансаар');
   $('go2').onclick = () => submit(false);
