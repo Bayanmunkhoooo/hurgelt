@@ -81,6 +81,7 @@ function zip(files) {
 }
 
 // ---------- data ----------
+const pname = (x) => (x.product || '') + (x.variant ? ' ' + x.variant : '');   // product with its size
 const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? '' : Number(v));
 const status = (st) => st === 'Хүргэсэн' ? 'Хүргэгдсэн' : st === 'Хүргэж чадаагүй' ? 'Хүргэж чадаагүй' : st === 'Дараа хүргэнэ' ? 'Дараа хүргэнэ' : 'Хүргэлтэнд гарсан';
 
@@ -98,20 +99,20 @@ async function run() {
     rows = [['№', 'Утас', 'Хаяг', 'Дүн', 'Тайлбар']];
     const todo = rep.rows.filter((x) => x.status === 'Хүргэлтэнд');
     todo.forEach((x, i) => rows.push([i + 1, x.phone ? String(x.phone).split(',')[0].trim() : '', x.address || '', num(x.price),
-      [x.product, x.note].filter(Boolean).join(' · ')]));
+      [pname(x), x.note].filter(Boolean).join(' · ')]));
     if (!todo.length) throw new Error('Хүргэлтэнд гарсан захиалга алга');
     widths = [5, 12, 55, 12, 30];
     name = 'Zipost_import_' + DATE + '.xlsx';
   } else if (KIND === 'list') {
     rows = [['Огноо', '№', 'Төлөв', 'Утас', 'Бараа', 'Хаяг', 'Дүн', 'Тайлбар']];
     let sum = 0;
-    rep.rows.forEach((x) => { sum += Number(x.price || 0); rows.push([DATE, num(x.no), status(x.status), x.phone, x.product, x.address, num(x.price), x.note || '']); });
+    rep.rows.forEach((x) => { sum += Number(x.price || 0); rows.push([DATE, num(x.no), status(x.status), x.phone, pname(x), x.address, num(x.price), x.note || '']); });
     rows.push([]); rows.push([rep.rows.length + ' мөр', '', '', '', '', 'Нийт', sum, '']); bold.add(rows.length - 1);
     widths = [12, 5, 18, 12, 22, 50, 12, 24];
     name = (WHO || 'Hurgelt') + '_' + DATE + '.xlsx';
   } else {
     rows = [['Цаг', '№', 'Жолооч', 'Төлөв', 'Бараа', 'Утас', 'Хаяг', 'Бүс', 'Үнэ', 'Төлбөр', 'Төлбөрийн төлөв', 'Тайлбар']];
-    rep.rows.forEach((x) => rows.push([x.time || '', num(x.no), x.driver || '', status(x.status), x.product, x.phone, x.address, x.area || '', num(x.price), x.pay || '', x.paid || '', x.note || '']));
+    rep.rows.forEach((x) => rows.push([x.time || '', num(x.no), x.driver || '', status(x.status), pname(x), x.phone, x.address, x.area || '', num(x.price), x.pay || '', x.paid || '', x.note || '']));
     const s = rep.summary;
     rows.push([]);
     rows.push(['Хүргэсэн', s.done, '', 'Чадаагүй', s.failed, '', 'Нийт дүн', '', s.money]); bold.add(rows.length - 1);
