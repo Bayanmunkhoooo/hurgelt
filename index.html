@@ -459,11 +459,15 @@ function card(o) {
   if (o.area) h += '<span class="tag"' + (o.area === 'Орон нутаг' ? ' style="background:var(--amberSoft);color:var(--amber)"' : '') + '>' + esc(o.area) + '</span>';
   if (S.tab === 'mine' && fin) h += '<span class="tag" style="background:' + st[2] + ';color:' + st[1] + '">' + st[0] + '</span>';
   if (o.noAddress) h += '<span class="tag" style="background:var(--amberSoft);color:var(--amber)">Хаяггүй</span>';
+  const na = o.status === 'Хүргэлтэнд' && o.note ? (String(o.note).match(/Утсаа аваагүй \d\d:\d\d/g) || []) : [];
+
   h += '</div>';
   if (o.opStatus) h += '<div class="opwarn">⚠ Оператор: ' + esc(o.opStatus) + ' — хүргэхгүй. ✕ дарж "Захиалга цуцалсан" сонгоно уу</div>';
   if (o.carried && S.tab === 'new') h += '<div class="carried">↻ Өмнөх өдрөөс шилжсэн · ' + esc(o.since) + '</div>';
   if (o.address) h += '<div class="addr">' + esc(o.address) + '</div>';
-  if (o.note) h += '<div class="note">' + esc(o.note) + '</div>';
+  const restNote = na.length ? String(o.note).split('; ').filter((x) => !/^Утсаа аваагүй \d\d:\d\d$/.test(x)).join('; ') : o.note;
+  if (na.length) h += '<div class="note" style="color:var(--amber);font-weight:700">📵 Утсаа аваагүй' + (na.length > 1 ? ' · ' + na.length + ' удаа' : '') + ' · сүүлд ' + na[na.length - 1].slice(-5) + '</div>';
+  if (restNote) h += '<div class="note">' + esc(restNote) + '</div>';
   if (o.paid === UNPAID && o.doneDay && o.doneDay !== S.cfg.date) h += '<div class="when">' + esc(o.doneDay.slice(5)) + '-нд хүргэсэн</div>';
   h += '<div class="raw">' + esc(o.text) + '</div><div class="row">';
   o.phones.slice(0, 2).forEach((p) => { h += '<a class="ph" href="tel:' + esc(p) + '">✆ ' + esc(fmtPh(p)) + '</a>'; });
@@ -576,12 +580,13 @@ function smsSheet(sms) {
   $('cl').onclick = closeSheet;
 }
 
+const NOANS = 'Утсаа аваагүй';
 function failSheet(o) {
   openSheet('<h3>Хүргэж чадаагүй шалтгаан</h3><div class="sub">#' + esc(o.no) + ' · ' + esc(cap(o.product)) + '</div>' +
     S.cfg.reasons.map((r) => '<button class="reason' + (r === LATER ? ' later' : '') + '" data-r="' + esc(r) + '">' + esc(r) +
-      (r === LATER ? '<small>Маргаашийн захиалга руу шилжинэ</small>' : '') + '</button>').join('') +
+      (r === LATER ? '<small>Маргаашийн захиалга руу шилжинэ</small>' : r === NOANS ? '<small>Жагсаалтад үлдэнэ · дахин залгаад хүргэнэ</small>' : '') + '</button>').join('') +
     '<div class="other"><input id="oth" placeholder="Өөр шалтгаан…"><button id="othok">OK</button></div>');
-  const send = async (note) => { closeSheet(); const r = await run('failed', o.id, { note }); if (r) toast(note === LATER ? 'Маргааш руу шилжлээ' : 'Тэмдэглэлээ'); };
+  const send = async (note) => { closeSheet(); const r = await run('failed', o.id, { note }); if (r) toast(note === LATER ? 'Маргааш руу шилжлээ' : note === NOANS ? 'Тэмдэглэлээ · Хүргэх жагсаалтад үлдлээ' : 'Тэмдэглэлээ'); };
   $('sheet').querySelectorAll('.reason').forEach((b) => (b.onclick = () => send(b.dataset.r)));
   $('othok').onclick = () => { const v = $('oth').value.trim(); if (v) send(v); };
 }
