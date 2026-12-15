@@ -472,7 +472,8 @@ function card(o) {
   if (S.busy === o.id) h += '<span class="spin"></span>';
   else if (S.tab === 'new') h += '<button class="btn take" data-act="take" data-id="' + id + '">Авах</button>';
   else if (o.status === 'Хүргэлтэнд') h += '<button class="ghost" data-act="release" data-id="' + id + '">↩</button><button class="btn no-btn" data-act="fail" data-id="' + id + '">✕</button><button class="btn ok" data-act="done" data-id="' + id + '">✓ Хүргэсэн</button>';
-  else if (o.status === 'Хүргэсэн') h += (o.price ? '<span class="price">' + money(o.price) + '</span>' : '') +
+  else if (o.status === 'Хүргэж чадаагүй') h += '<button class="ghost" style="width:auto;padding:0 12px;font-size:13px;font-weight:700" data-act="undo" data-id="' + id + '">↶ Буцаах</button>';
+  else if (o.status === 'Хүргэсэн') h += '<button class="ghost" title="Буцаах" data-act="undo" data-id="' + id + '">↶</button>' + (o.price ? '<span class="price">' + money(o.price) + '</span>' : '') +
     '<button class="paybtn ' + (o.paid === UNPAID ? 'un' : 'ok') + '" data-act="paid" data-id="' + id + '">' + (o.paid === UNPAID ? 'Төлбөр төлөөгүй' : '✓ Төлсөн') + '</button>' +
     (o.pay === 'Дансаар' ? '<button class="btn" style="background:var(--brandSoft);color:var(--brand)" data-act="sms" data-id="' + id + '">SMS</button>' : '');
   return h + '</div></div></div>';
@@ -501,9 +502,20 @@ async function onAct(a, id) {
   else if (a === 'zstatus') zStatusSheet(o);
   else if (a === 'zprice') zPriceSheet(o, false);
   else if (a === 'fail') failSheet(o);
+  else if (a === 'undo') undoSheet(o);
   else if (a === 'sms') {
     try { const r = await api('message', { id }); smsSheet(r.sms); } catch (e) { toast(String(e.message || e)); }
   }
+}
+
+function undoSheet(o) {
+  const what = o.status === 'Хүргэсэн' ? 'Хүргэсэн' : 'Чадаагүй';
+  openSheet('<h3>Буцаах уу?</h3><div class="sub">#' + esc(o.no) + ' · ' + esc(cap(o.product)) + ' · ' + esc(o.phones[0] || '') + '</div>' +
+    '<p style="font-size:14px;color:var(--sub);margin:4px 0 14px">"' + what + '" тэмдэглэгээг арилгаж, захиалгыг дахин <b>Хүргэх</b> жагсаалтад оруулна.</p>' +
+    '<button class="big" id="uok" style="background:var(--amber)">↶ Тийм, буцаах</button>' +
+    '<button class="reason" id="uno" style="color:var(--sub);text-align:center;margin-top:8px">Болих</button>');
+  $('uno').onclick = closeSheet;
+  $('uok').onclick = async () => { closeSheet(); const r = await run('reopen', o.id); if (r) toast('Буцаалаа · Хүргэх жагсаалтад орлоо'); };
 }
 
 // ---------- sheets ----------
