@@ -130,6 +130,12 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .tile b{display:block;font-size:22px}.tile small{font-size:10.5px;color:var(--sub);font-weight:600}
 .money{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:6px}
 .money small{display:block;color:var(--muted);font-size:12px}
+.hdr #hdate{display:inline-flex;align-items:center;gap:2px}
+.hdr .hda{color:#fff;opacity:.9;font-size:17px;font-weight:700;width:26px;height:24px;border-radius:6px;background:rgba(255,255,255,.14);line-height:1}
+.hdr .hda:disabled{opacity:.3}.hdr #hdate span{padding:0 4px}.hdr #hdate span.past{color:#FCD34D;font-weight:700}
+.mday{display:inline-flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:2px;margin:2px 0 8px}
+.mday button{width:30px;height:28px;border-radius:999px;font-size:17px;color:var(--brand);font-weight:700}.mday button:disabled{color:var(--line)}
+.mday b{font-size:14px;padding:0 6px;min-width:74px;text-align:center}.mday b.past{color:var(--amber)}
 .zhead{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 8px}
 .zhead b{font-size:17px}.zhead span{font-size:13px;color:var(--sub)}
 .zt{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -334,7 +340,7 @@ function tabsDef() {
 function renderMain() {
   $('app').innerHTML =
     '<div class="hdr"><span class="av">' + esc(S.me.slice(0, 1)) + '</span><div><b>' + esc(S.me) + '</b><small>' +
-    (isCo() ? 'Хүргэлтийн компани' : 'Жолооч') + ' · ' + esc(S.cfg.date) + '</small></div><button id="out">Гарах</button></div>' +
+    (isCo() ? 'Хүргэлтийн компани' : 'Жолооч') + ' · <span id="hdate">' + esc(S.cfg.date) + '</span></small></div><button id="out">Гарах</button></div>' +
     '<main id="view"></main><nav class="tabs" id="tabs"></nav>';
   $('out').onclick = () => { store.set('me', ''); S.me = ''; S.tab = 'new'; renderLogin(); };
   drawTabs(); go(S.tab);
@@ -347,7 +353,7 @@ function drawTabs() {
   $('tabs').querySelectorAll('button').forEach((b) => (b.onclick = () => go(b.dataset.t)));
 }
 function go(t) {
-  S.tab = t; drawTabs(); window.scrollTo(0, 0);
+  S.tab = t; drawTabs(); bindMday(); window.scrollTo(0, 0);
   if ((t === 'new' || t === 'mine') && (S.orders.length || S.loadedAt)) {
     setCounts(); drawTabs(); drawOrders();
     return Date.now() - (S.loadedAt || 0) > 8000 ? loadOrders(true) : null;   // just loaded → no second request
@@ -377,9 +383,35 @@ async function loadOrders(quiet) {
 }
 setInterval(() => { if (S.me && (S.tab === 'new' || S.tab === 'mine') && !$('sheet').classList.contains('on')) loadOrders(true); }, 30000);
 
+// Миний: small day switch (today by default)
+const pastDay = () => S.tab === 'mine' && S.mday && S.mday !== S.cfg.date;
+function mdayBar() { return ''; }
+// the date in the header: on Миний it has small ‹ › arrows to look at another day
+function bindMday() {
+  const el = $('hdate');
+  if (!el) return;
+  const d = pastDay() ? S.mday : S.cfg.date;
+  if (S.tab !== 'mine') { el.textContent = S.cfg.date; return; }
+  el.innerHTML = '<button class="hda" data-md="-1" aria-label="Өмнөх өдөр">‹</button><span' + (pastDay() ? ' class="past"' : '') + '>' + esc(d) + '</span>' +
+    '<button class="hda" data-md="1"' + (pastDay() ? '' : ' disabled') + ' aria-label="Дараагийн өдөр">›</button>';
+  el.querySelectorAll('[data-md]').forEach((b) => (b.onclick = () => {
+    const nd = shiftDate(S.mday || S.cfg.date, Number(b.dataset.md));
+    S.mday = nd >= S.cfg.date ? '' : nd;
+    S.dayList = null;
+    drawOrders();
+    if (S.mday) loadDay();
+  }));
+}
+async function loadDay() {
+  const want = S.mday;
+  try { const d = await api('mineDay', { driver: S.me, date: want }); if (S.mday === want) { S.dayList = d.orders; drawOrders(); } }
+  catch (e) { toast(String(e.message || e)); }
+}
+
 function drawOrders() {
   const pool = S.orders.filter((o) => o.status === 'Захиалсан');
-  const mine = S.orders.filter((o) => o.driver === S.me);
+  const mine = pastDay() ? (S.dayList || []) : S.orders.filter((o) => o.driver === S.me);
+  if (pastDay() && !S.dayList) { $('view').innerHTML = mdayBar() + '<div class="loading"><span class="spin"></span></div>'; bindMday(); return; }
   let html = '', list = [];
   if (S.tab === 'new') {
     const city = pool.filter((o) => o.area !== 'Орон нутаг'), cn = pool.filter((o) => o.area === 'Орон нутаг');
@@ -390,13 +422,22 @@ function drawOrders() {
     html += list.length ? list.map(card).join('') : '<div class="empty">Одоогоор шинэ захиалга алга</div>';
   } else if (isCo()) {
     return drawCompanyList(mine);
+  } else if (pastDay()) {
+    const act = mine.filter((o) => o.status === 'Хүргэлтэнд'), dn = mine.filter((o) => o.status === 'Хүргэсэн'), fl = mine.filter((o) => o.status === 'Хүргэж чадаагүй');
+    html += mdayBar() + '<div class="stats"><div class="stat"><b style="color:var(--amber)">' + act.length + '</b><small>Хүргэх</small></div>' +
+      '<div class="stat"><b style="color:var(--green)">' + dn.length + '</b><small>Хүргэсэн</small></div>' +
+      '<div class="stat"><b style="color:var(--muted)">' + fl.length + '</b><small>Чадаагүй</small></div></div>';
+    html += act.map(card).join('');
+    if (dn.length) html += '<div class="divider">ХҮРГЭСЭН</div>' + dn.map(card).join('');
+    if (fl.length) html += '<div class="divider">ЧАДААГҮЙ</div>' + fl.map(card).join('');
+    if (!mine.length) html += '<div class="empty">Энэ өдөр захиалга байхгүй</div>';
   } else {
     const act = mine.filter((o) => o.status === 'Хүргэлтэнд');
     const unp = mine.filter((o) => o.paid === UNPAID);
     const fin = mine.filter((o) => o.status !== 'Хүргэлтэнд' && o.paid !== UNPAID && o.doneDay === S.cfg.date);
     const dn = mine.filter((o) => o.status === 'Хүргэсэн' && o.doneDay === S.cfg.date).length;
     const fl = mine.filter((o) => o.status === 'Хүргэж чадаагүй').length;
-    html += '<div class="stats"><div class="stat"><b style="color:var(--amber)">' + act.length + '</b><small>Хүргэх</small></div>' +
+    html += mdayBar() + '<div class="stats"><div class="stat"><b style="color:var(--amber)">' + act.length + '</b><small>Хүргэх</small></div>' +
       '<div class="stat"><b style="color:var(--green)">' + dn + '</b><small>Хүргэсэн</small></div>' +
       '<div class="stat"><b style="color:var(--red)">' + unp.length + '</b><small>Төлөөгүй</small></div>' +
       '<div class="stat"><b style="color:var(--muted)">' + fl + '</b><small>Чадаагүй</small></div></div>';
@@ -406,6 +447,7 @@ function drawOrders() {
     if (!mine.length) html += '<div class="empty">Та одоогоор захиалга аваагүй байна</div>';
   }
   $('view').innerHTML = html;
+  bindMday();
   $('view').querySelectorAll('.chip').forEach((b) => (b.onclick = () => { S.area = b.dataset.a; drawOrders(); }));
   $('view').querySelectorAll('.card').forEach((c) => (c.onclick = (e) => { if (!e.target.closest('a,button')) c.classList.toggle('open'); }));
   $('view').querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => onAct(b.dataset.act, b.dataset.id)));
@@ -435,8 +477,8 @@ function drawCompanyList(mine) {
   const sum = list.reduce((a, o) => a + Number(o.price || 0), 0);
   const unsent = list.filter((o) => o.status === 'Хүргэлтэнд' && !o.zsid && !o.zstat).length;
   const openN = list.filter((o) => o.status === 'Хүргэлтэнд').length;
-  let h = '<button class="zsend' + (unsent ? '' : ' off') + '" id="zsend">' + (unsent ? '🚚 Zipost-д илгээх (' + unsent + ')' : '✓ Бүгд Zipost-д илгээгдсэн') + '</button>';
-  h += '<div class="zhead"><b>' + esc(S.cfg.date.replace(/-/g, '.')) + '</b><span>' + esc(S.me) + '</span></div><div class="zt">' +
+  let h = pastDay() ? '' : '<button class="zsend' + (unsent ? '' : ' off') + '" id="zsend">' + (unsent ? '🚚 Zipost-д илгээх (' + unsent + ')' : '✓ Бүгд Zipost-д илгээгдсэн') + '</button>';
+  h += '<div class="zhead"><b>' + esc((pastDay() ? S.mday : S.cfg.date).replace(/-/g, '.')) + '</b><span>' + esc(S.me) + '</span></div><div class="zt">' +
     '<div class="zr h"><span>Төлөв</span><span>Манай төлөв</span><span>Утас</span><span>Хаяг</span><span style="text-align:right">Бэлэн авсан · Дүн</span></div>';
   h += list.length ? list.map((o) => '<div class="zr">' +
     '<button class="zs" data-act="zstatus" data-id="' + esc(o.id) + '"><i style="background:' + zInfo(o)[2] + '"></i><span>' + zInfo(o)[1] + ' ▾' +
@@ -455,11 +497,12 @@ function drawCompanyList(mine) {
   list.forEach((o) => { const z = zInfo(o); cnt[z[1]] = cnt[z[1]] || [0, z[2]]; cnt[z[1]][0]++; });
   const order2 = [UNSENT].concat(ZST);
   h += '<div class="zsum">' + order2.filter((z) => cnt[z[1]]).map((z) => '<span><i style="background:' + z[2] + '"></i>' + z[1] + ' <b>' + cnt[z[1]][0] + '</b></span>').join('') + '</div>';
-  h += '<a class="excel" target="_blank" href="' + esc('export.html' + '?k=' + encodeURIComponent(S.key) + '&kind=list&date=' + S.cfg.date +
+  h += '<a class="excel" target="_blank" href="' + esc('export.html' + '?k=' + encodeURIComponent(S.key) + '&kind=list&date=' + (pastDay() ? S.mday : S.cfg.date) +
     '&driver=' + encodeURIComponent(S.me)) + '">⬇ Excel татах</a>';
   $('view').innerHTML = h;
   $('view').querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => onAct(b.dataset.act, b.dataset.id)));
-  $('zsend').onclick = () => openN ? zSendSheet() : toast('Илгээх захиалга алга');
+  bindMday();
+  if ($('zsend')) $('zsend').onclick = () => openN ? zSendSheet() : toast('Илгээх захиалга алга');
 }
 
 // Send taken orders to Zipost through its API (district + khoroo are required)
@@ -624,10 +667,10 @@ async function run(action, id, extra) {
   S.busy = id; drawOrders();
   try { return await api(action, Object.assign({ driver: S.me, id }, extra || {})); }
   catch (e) { toast(String(e.message || e)); return null; }
-  finally { S.busy = ''; await loadOrders(true); }
+  finally { S.busy = ''; await loadOrders(true); if (pastDay()) loadDay(); }
 }
 async function onAct(a, id) {
-  const o = S.orders.find((x) => x.id === id);
+  const o = S.orders.find((x) => x.id === id) || (S.dayList || []).find((x) => x.id === id);
   if (!o) return;
   if (a === 'take') {
     // move it right away; the server confirms in the background
