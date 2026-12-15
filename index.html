@@ -157,6 +157,8 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .zsum span{display:inline-flex;align-items:center;gap:6px}.zsum i{width:10px;height:10px;border-radius:50%;display:inline-block}.zsum b{color:var(--ink)}
 .swapbtn{display:block;width:100%;margin:10px 0 2px;padding:11px 12px;border-radius:12px;border:1.5px dashed #C4B5FD;background:#F5F3FF;color:#6D28D9;font-weight:700;font-size:14.5px;text-align:left}
 .swapbtn small{display:block;font-weight:500;font-size:12px;color:#7C3AED;margin-top:2px}
+.hdr .bell{font-size:18px;width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.16);margin-right:8px;position:relative}
+.hdr .bell::after{content:'';position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#F87171}
 .zsend.off{background:var(--bg);color:var(--sub);font-weight:700}
 .zq{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
 .zq.skip{opacity:.55}
@@ -303,7 +305,8 @@ async function start() {
     return renderKey(String(e.message || e));
   }
   const fresh = !S.cfg || S.cfg.date !== b.date;
-  S.cfg = { drivers: b.drivers, companies: b.companies, reasons: b.reasons, day: b.day, date: b.date };
+  S.cfg = { drivers: b.drivers, companies: b.companies, reasons: b.reasons, day: b.day, date: b.date, onesignal: b.onesignal || '' };
+  initPush();
   if (fresh) S.date = S.cfg.date;
   const all = S.cfg.drivers.concat(S.cfg.companies);
   if (pre && all.indexOf(pre) >= 0) {
@@ -315,6 +318,57 @@ async function start() {
   } else {
     S.me = ''; S.orders = b.orders || []; S.loadedAt = Date.now(); S.waiting = b.waiting || 0; saveCache(); renderLogin();
   }
+}
+
+// ---------- Phone notifications (OneSignal) for the web app ----------
+const standalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+let pushReady = false;
+function initPush() {
+  if (pushReady || !S.cfg || !S.cfg.onesignal || location.hostname !== 'bayanmunkhoooo.github.io') return;
+  pushReady = true;
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  const sc = document.createElement('script');
+  sc.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js'; sc.defer = true;
+  document.head.appendChild(sc);
+  OneSignalDeferred.push(async (OneSignal) => {
+    try {
+      await OneSignal.init({ appId: S.cfg.onesignal, serviceWorkerPath: 'hurgelt/OneSignalSDKWorker.js',
+                             serviceWorkerParam: { scope: '/hurgelt/' }, allowLocalhostAsSecureOrigin: false });
+      OneSignal.Notifications.addEventListener('permissionChange', drawBell);
+    } catch (e) {}
+    drawBell();
+  });
+}
+function pushOn() { return typeof Notification !== 'undefined' && Notification.permission === 'granted'; }
+function drawBell() {
+  const b = $('bell');
+  if (!b) return;
+  const can = !!(S.cfg && S.cfg.onesignal) && location.hostname === 'bayanmunkhoooo.github.io';
+  b.style.display = can && !pushOn() ? '' : 'none';
+  b.onclick = bellSheet;
+}
+function bellSheet() {
+  if (isIOS && !standalone()) {
+    openSheet('<h3>🔔 Мэдэгдэл асаах</h3><div class="sub">iPhone дээр эхлээд Нүүр дэлгэцэд нэмнэ</div>' +
+      '<p style="font-size:14.5px;line-height:1.6;margin:6px 0 14px">1. Safari-н доод талын <b>Share</b> (⬆ дөрвөлжин) товч<br>2. <b>Add to Home Screen</b> (Нүүр дэлгэцэд нэмэх)<br>' +
+      '3. Нүүр дэлгэцний <b>Хүргэлт</b> дүрснээс апп-аа нээнэ<br>4. 🔔 товчийг дахин дарж <b>Allow</b> сонгоно</p>' +
+      '<button class="big" id="bok" style="background:var(--brand)">Ойлголоо</button>');
+    $('bok').onclick = closeSheet;
+    return;
+  }
+  openSheet('<h3>🔔 Мэдэгдэл асаах</h3><div class="sub">Шинэ захиалга ирэхэд утсанд дуугаар мэдэгдэнэ, апп хаалттай байсан ч</div>' +
+    '<button class="big" id="bok" style="background:var(--brand)">Асаах</button><button class="alt" id="bno">Дараа</button>');
+  $('bno').onclick = closeSheet;
+  $('bok').onclick = async () => {
+    closeSheet();
+    try {
+      await window.OneSignal.Notifications.requestPermission();
+      try { window.OneSignal.User.addTag('driver', S.me || ''); } catch (e) {}
+    } catch (e) { toast('Мэдэгдэл асаагдсангүй'); }
+    setTimeout(drawBell, 800);
+    if (pushOn()) toast('🔔 Мэдэгдэл асаалаа');
+    else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') toast('Утасны тохиргооноос мэдэгдлийг зөвшөөрнө үү');
+  };
 }
 
 function renderKey(err) {
@@ -344,8 +398,9 @@ function tabsDef() {
 function renderMain() {
   $('app').innerHTML =
     '<div class="hdr"><span class="av">' + esc(S.me.slice(0, 1)) + '</span><div><b>' + esc(S.me) + '</b><small>' +
-    (isCo() ? 'Хүргэлтийн компани' : 'Жолооч') + ' · <span id="hdate">' + esc(S.cfg.date) + '</span></small></div><button id="out">Гарах</button></div>' +
+    (isCo() ? 'Хүргэлтийн компани' : 'Жолооч') + ' · <span id="hdate">' + esc(S.cfg.date) + '</span></small></div><button id="bell" class="bell" style="display:none" aria-label="Мэдэгдэл">🔔</button><button id="out">Гарах</button></div>' +
     '<main id="view"></main><nav class="tabs" id="tabs"></nav>';
+  drawBell();
   $('out').onclick = () => { store.set('me', ''); S.me = ''; S.tab = 'new'; renderLogin(); };
   drawTabs(); go(S.tab);
 }
