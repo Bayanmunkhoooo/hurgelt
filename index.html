@@ -286,14 +286,14 @@ async function start() {
   const pre = PARAMS.d || store.get('me');
   const c = readCache();
   // 1) show the last known screen immediately
-  if (c && c.cfg && pre && c.me === pre) {
+  if (c && c.cfg && pre) {
     S.cfg = c.cfg; S.me = pre; S.orders = c.orders || []; S.date = S.cfg.date;
     renderMain();
   }
   // 2) one request for settings + orders
   let b;
   try {
-    b = await api('boot', { driver: pre || '' });
+    b = await api('boot', { driver: '*' });   // everyone's orders: switching person needs no new request
   } catch (e) {
     if (S.cfg) return toast(String(e.message || e));
     store.set('key', ''); S.key = '';
@@ -310,7 +310,7 @@ async function start() {
     setCounts(); saveCache();
     if (first) renderMain(); else { drawTabs(); if (S.tab === 'new' || S.tab === 'mine') drawOrders(); }
   } else {
-    S.me = ''; renderLogin();
+    S.me = ''; S.orders = b.orders || []; S.loadedAt = Date.now(); S.waiting = b.waiting || 0; saveCache(); renderLogin();
   }
 }
 
@@ -326,7 +326,8 @@ function renderLogin() {
   $('app').innerHTML = '<div class="login"><h1>Хүргэлт</h1><p>Нэрээ сонгоно уу</p><div class="sec">ЖОЛООЧ</div>' +
     S.cfg.drivers.map((n) => p(n)).join('') +
     (S.cfg.companies.length ? '<div class="sec">ХҮРГЭЛТИЙН КОМПАНИ</div>' + S.cfg.companies.map((n) => p(n, 1)).join('') : '') + '</div>';
-  $('app').querySelectorAll('.person').forEach((b) => (b.onclick = () => { S.me = b.dataset.n; store.set('me', S.me); S.orders = []; renderMain(); }));
+  $('app').querySelectorAll('.person').forEach((b) => (b.onclick = () => { S.me = b.dataset.n; store.set('me', S.me); S.mday = ''; S.dayList = null; setCounts(); saveCache(); renderMain(); }));
+  if (!S.loadedAt || Date.now() - S.loadedAt > 20000) loadOrders(true);   // keep the list warm while choosing
 }
 
 const isCo = () => S.cfg.companies.indexOf(S.me) >= 0;
@@ -372,10 +373,11 @@ function setCounts() {
 }
 async function loadOrders(quiet) {
   try {
-    const d = await api('orders', { driver: S.me });
+    const d = await api('orders', { driver: '*' });
     if (S.pending) return;                       // a change is still saving: its answer brings the list
     S.orders = d.orders; S.loadedAt = Date.now(); S.waiting = d.waiting || 0;
     saveCache();
+    if (!S.me) return;                           // still on the name screen
     S.counts = { n: d.orders.filter((o) => o.status === 'Захиалсан').length,
                  m: d.orders.filter((o) => o.driver === S.me && (o.status === 'Хүргэлтэнд' || o.paid === UNPAID)).length };
     drawTabs();
