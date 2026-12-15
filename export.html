@@ -97,18 +97,19 @@ async function run() {
   if (KIND === 'zipost') {
     // exactly Zipost's import layout: № · Утас · Хаяг · Дүн · Тайлбар
     rows = [['№', 'Утас', 'Хаяг', 'Дүн', 'Тайлбар']];
-    const todo = rep.rows.filter((x) => x.status === 'Хүргэлтэнд');
+    const todo = rep.rows.filter((x) => x.status === 'Хүргэлтэнд' && !x.zsid && !x.zstat);   // only orders Zipost doesn't have yet
     todo.forEach((x, i) => rows.push([i + 1, x.phone ? String(x.phone).split(',')[0].trim() : '', x.address || '', num(x.price),
       [pname(x), x.note].filter(Boolean).join(' · ')]));
-    if (!todo.length) throw new Error('Хүргэлтэнд гарсан захиалга алга');
+    if (!todo.length) throw new Error('Zipost-д өгөөгүй захиалга алга');
     widths = [5, 12, 55, 12, 30];
     name = 'Zipost_import_' + DATE + '.xlsx';
   } else if (KIND === 'list') {
-    rows = [['Огноо', '№', 'Төлөв', 'Утас', 'Бараа', 'Хаяг', 'Дүн', 'Тайлбар']];
-    let sum = 0;
-    rep.rows.forEach((x) => { sum += Number(x.price || 0); rows.push([DATE, num(x.no), status(x.status), x.phone, pname(x), x.address, num(x.price), x.note || '']); });
-    rows.push([]); rows.push([rep.rows.length + ' мөр', '', '', '', '', 'Нийт', sum, '']); bold.add(rows.length - 1);
-    widths = [12, 5, 18, 12, 22, 50, 12, 24];
+    rows = [['Огноо', '№', 'Төлөв', 'Утас', 'Бараа', 'Хаяг', 'Дүн', 'Бэлэн авсан', 'Манай төлөв', 'Тайлбар']];
+    let sum = 0, cash = 0;
+    rep.rows.forEach((x) => { const c = x.zcash ? Number(x.price || 0) : ''; sum += Number(x.price || 0); cash += Number(c || 0);
+      rows.push([DATE, num(x.no), status(x.status), x.phone, pname(x), x.address, num(x.price), c, x.ours || '', x.note || '']); });
+    rows.push([]); rows.push([rep.rows.length + ' мөр', '', '', '', '', 'Нийт', sum, cash, '', '']); bold.add(rows.length - 1);
+    widths = [12, 5, 18, 12, 22, 50, 12, 12, 16, 24];
     name = (WHO || 'Hurgelt') + '_' + DATE + '.xlsx';
   } else {
     rows = [['Цаг', '№', 'Жолооч', 'Төлөв', 'Бараа', 'Утас', 'Хаяг', 'Бүс', 'Үнэ', 'Төлбөр', 'Төлбөрийн төлөв', 'Тайлбар']];

@@ -133,13 +133,22 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .zhead{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 8px}
 .zhead b{font-size:17px}.zhead span{font-size:13px;color:var(--sub)}
 .zt{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.zr{display:grid;grid-template-columns:176px 96px minmax(0,1fr) 104px;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px}
+.zr{display:grid;grid-template-columns:176px 128px 96px minmax(0,1fr) 150px;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px}
 .zr.h{background:var(--bg);font-size:12px;font-weight:700;color:var(--sub);padding:9px 10px}
 .zr .zs{display:flex;align-items:center;gap:6px;font-weight:600;text-align:left;padding:4px 0;white-space:nowrap}
 .zr .zs i{width:12px;height:12px;border-radius:50%;flex:none;font-style:normal}
 .zr .za{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 .zr .zs small{display:block;font-size:11px;font-weight:700;color:var(--brand);margin-top:1px}
 .zsend{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:0 0 10px;padding:12px;border-radius:12px;background:var(--brand);color:#fff;font-weight:800;font-size:15px}
+.zpay{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.zpay .av{background:var(--amberSoft);color:var(--amber)}
+.zpay .zt1{display:flex;align-items:center;gap:10px;margin-bottom:8px}.zpay .zt1 small{color:var(--sub);font-size:12.5px;margin-left:auto}
+.zpay .zl{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:14.5px}
+.zpay .zl small{color:var(--sub);font-size:12px;margin-left:4px}.zpay .zl b{font-variant-numeric:tabular-nums}
+.zpay .zl.tot{font-weight:800;font-size:16px}.zpay .zl.tot.in b{color:var(--green)}.zpay .zl.tot.out b{color:var(--red)}
+.zpay .sq{display:inline-block;width:11px;height:11px;border-radius:3px;background:#F97316;margin-right:6px;vertical-align:-1px}
+.zsum{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 4px 2px;font-size:13px;color:var(--sub)}
+.zsum span{display:inline-flex;align-items:center;gap:6px}.zsum i{width:10px;height:10px;border-radius:50%;display:inline-block}.zsum b{color:var(--ink)}
 .zsend.off{background:var(--bg);color:var(--sub);font-weight:700}
 .zq{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
 .zq.skip{opacity:.55}
@@ -153,13 +162,19 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .zgo-bar{position:sticky;bottom:-18px;background:var(--card);padding:8px 0 4px;margin-top:6px}
 .zr .zp{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;padding:4px 0}
 .zr .zp.none{color:var(--blue);font-weight:600}
-.zr .zph{font-variant-numeric:tabular-nums;color:var(--ink);text-decoration:none}
+.zr .zpw{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.zr .zc2{width:18px;height:18px;border-radius:4px;border:1.5px solid #CBD5E1;flex:none;padding:0}
+.zr .zc2.on{border-color:#F97316;background:#F97316}
+.zr .zph{font-variant-numeric:tabular-nums;color:var(--blue);text-decoration:none;text-align:left;font-weight:600;padding:4px 0}
+.zr .zo{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:4px 9px;border-radius:999px;justify-self:start;white-space:nowrap}
+.zr .zo.none{color:var(--muted);font-weight:500;padding:4px 0}
 .zf{display:flex;justify-content:space-between;padding:10px;background:var(--bg);font-weight:800}
 @media(max-width:700px){
  .zr{grid-template-columns:minmax(0,1fr) auto;gap:2px 8px}
  .zr.h{display:none}
- .zr .zs{grid-column:1}.zr .zp{grid-column:2;grid-row:1}
- .zr .zph{grid-column:1/-1;font-size:13px;color:var(--sub)}
+ .zr .zs{grid-column:1}.zr .zpw{grid-column:2;grid-row:1}
+ .zr .zph{grid-column:1/-1;font-size:13px}
+ .zr .zo{grid-column:1/-1}
  .zr .za{grid-column:1/-1;white-space:normal;font-size:13px;color:var(--sub)}
 }
 .rsec{display:flex;justify-content:space-between;align-items:baseline;margin:14px 4px 6px}
@@ -313,7 +328,7 @@ function tabsDef() {
   const t = [['new', 'Шинэ', '◉'], ['mine', 'Миний', '➜']];
   if (!isCo()) t.push(['settle', 'Тооцоо', '₮']);
   t.push(['report', 'Тайлан', '▤']);
-  if (!isCo()) t.push(['benzin', 'Бензин', '⛽']);
+  t.push(isCo() ? ['benzin', 'Төлбөр', '₮'] : ['benzin', 'Бензин', '⛽']);
   return t;
 }
 function renderMain() {
@@ -397,17 +412,18 @@ function drawOrders() {
 }
 
 // Zipost: one row per order, like their own system
-// Zipost's own statuses (Дэлгүүрээс авсан = Цуцалсан)
-const ZST = [[1, 'Zipost-руу илгээсэн', 'var(--blue)'], [5, 'Хүргэлтэнд гарсан', 'var(--amber)'], [7, 'Хойшлуулсан', '#EA580C'],
+// Zipost's own statuses
+const ZST = [[1, 'Zipost-руу илгээсэн', 'var(--blue)'], [3, 'Дэлгүүрээс авсан', '#0891B2'], [5, 'Хүргэлтэнд гарсан', 'var(--amber)'], [7, 'Хойшлуулсан', '#EA580C'],
   [20, 'Хүргэгдсэн', 'var(--green)'], [9, 'Очсон боловч буцсан', 'var(--red)'], [8, 'Очиж буцаалт авсан', 'var(--red)'], [11, 'Цуцалсан', 'var(--red)']];
 function zCode(o) {
   let c = parseInt(o.zstat, 10);
-  if (c === 3 || c === 13) c = 11;
+  if (c === 13) c = 11;
   if (c) return c;
   if (o.status === 'Хүргэсэн') return 20;
   if (o.status === 'Хүргэж чадаагүй') return /цуцал/i.test(o.note || '') ? 11 : 9;
   return 5;
 }
+const OURS = { 'Төлбөр төлсөн': ['#15803D', '#DCFCE7'], 'Утсаа аваагүй': ['#A16207', '#FEF9C3'], 'Бараагаа авах': ['#B91C1C', '#FEE2E2'] };
 const UNSENT = [0, 'Илгээгээгүй', '#94A3B8'];
 const zInfo = (o) => (!o.zsid && !o.zstat && o.status === 'Хүргэлтэнд') ? UNSENT : (ZST.find((z) => z[0] === zCode(o)) || ZST[1]);
 
@@ -421,17 +437,24 @@ function drawCompanyList(mine) {
   const maybe = list.filter((o) => o.status === 'Хүргэлтэнд' && !o.zsid).length;
   let h = '<button class="zsend' + (unsent ? '' : ' off') + '" id="zsend">' + (unsent ? '🚚 Zipost-д илгээх (' + unsent + ')' : '✓ Бүгд Zipost-д илгээгдсэн') + '</button>';
   h += '<div class="zhead"><b>' + esc(S.cfg.date.replace(/-/g, '.')) + '</b><span>' + esc(S.me) + '</span></div><div class="zt">' +
-    '<div class="zr h"><span>Төлөв</span><span>Утас</span><span>Хаяг</span><span style="text-align:right">Дүн</span></div>';
+    '<div class="zr h"><span>Төлөв</span><span>Манай төлөв</span><span>Утас</span><span>Хаяг</span><span style="text-align:right">Бэлэн авсан · Дүн</span></div>';
   h += list.length ? list.map((o) => '<div class="zr">' +
     '<button class="zs" data-act="zstatus" data-id="' + esc(o.id) + '"><i style="background:' + zInfo(o)[2] + '"></i><span>' + zInfo(o)[1] + ' ▾' +
 '</span></button>' +
-    '<a class="zph" href="tel:' + esc(o.phones[0] || '') + '">' + esc(o.phones[0] || '') + '</a>' +
+    (o.ours ? '<button class="zo" data-act="zours" data-id="' + esc(o.id) + '" style="background:' + OURS[o.ours][1] + ';color:' + OURS[o.ours][0] + '">● ' + esc(o.ours) + '</button>'
+      : '<button class="zo none" data-act="zours" data-id="' + esc(o.id) + '">+ төлөв</button>') +
+    '<button class="zph" data-act="zphone" data-id="' + esc(o.id) + '">' + esc(o.phones[0] || '') + '</button>' +
     '<span class="za" title="' + esc(o.address) + '">' + esc(cap(o.product)) + (o.variant ? ' ' + esc(o.variant) : '') + (o.address ? ' · ' + esc(o.address) : '') + (o.note ? ' · <span style="color:var(--red)">' + esc(o.note) + '</span>' : '') +
     (o.noAddress ? ' · <span style="color:var(--amber);font-weight:700">Хаяггүй</span>' : '') +
     (o.opStatus ? ' · <b style="color:var(--red)">⚠ Оператор: ' + esc(o.opStatus) + '</b>' : '') + '</span>' +
-    '<button class="zp' + (o.price ? '' : ' none') + '" data-act="zprice" data-id="' + esc(o.id) + '">' + (o.price ? money(o.price).replace('₮', '.00') : '+ дүн') + '</button></div>').join('')
+    '<span class="zpw"><button class="zc2' + (o.zcash ? ' on' : '') + '" title="Бэлэн авсан" data-act="zcash" data-id="' + esc(o.id) + '"></button>' +
+    '<button class="zp' + (o.price ? '' : ' none') + '" data-act="zprice" data-id="' + esc(o.id) + '">' + (o.price ? money(o.price).replace('₮', '.00') : '+ дүн') + '</button></span></div>').join('')
     : '<div class="zr"><span style="color:var(--sub)">Одоогоор захиалга аваагүй байна</span></div>';
   h += '<div class="zf"><span>' + list.length + ' мөр</span><span>' + money(sum).replace('₮', '.00') + '</span></div></div>';
+  const cnt = {};
+  list.forEach((o) => { const z = zInfo(o); cnt[z[1]] = cnt[z[1]] || [0, z[2]]; cnt[z[1]][0]++; });
+  const order2 = [UNSENT].concat(ZST);
+  h += '<div class="zsum">' + order2.filter((z) => cnt[z[1]]).map((z) => '<span><i style="background:' + z[2] + '"></i>' + z[1] + ' <b>' + cnt[z[1]][0] + '</b></span>').join('') + '</div>';
   h += '<a class="excel" target="_blank" href="' + esc('export.html' + '?k=' + encodeURIComponent(S.key) + '&kind=list&date=' + S.cfg.date +
     '&driver=' + encodeURIComponent(S.me)) + '">⬇ Excel татах</a>';
   $('view').innerHTML = h;
@@ -515,6 +538,32 @@ function zStatusSheet(o) {
   }));
 }
 
+// Our own follow-up mark (only for us, never sent to Zipost)
+function oursSheet(o) {
+  openSheet('<h3>Манай төлөв</h3><div class="sub">#' + esc(o.no) + ' · ' + esc(cap(o.product)) + ' · ' + esc(o.phones[0] || '') + '</div>' +
+    Object.keys(OURS).map((k) => '<button class="reason" data-v="' + esc(k) + '" style="display:flex;align-items:center;gap:10px' + (o.ours === k ? ';outline:2px solid ' + OURS[k][0] : '') + '">' +
+      '<i style="width:12px;height:12px;border-radius:50%;background:' + OURS[k][0] + ';flex:none"></i><span style="flex:1">' + k + '</span>' + (o.ours === k ? '<b style="color:' + OURS[k][0] + '">✓</b>' : '') + '</button>').join('') +
+    (o.ours ? '<button class="reason" data-v="" style="color:var(--sub);text-align:center">Арилгах</button>' : ''));
+  $('sheet').querySelectorAll('[data-v]').forEach((b) => (b.onclick = async () => {
+    const v = b.dataset.v; closeSheet();
+    o.ours = v; drawOrders();
+    const r = await run('zpOurs', o.id, { value: v });
+    if (r) toast(v || 'Арилгалаа');
+  }));
+}
+
+// Call or message the customer
+function phoneSheet(o) {
+  const ph = o.phones[0] || '';
+  openSheet('<h3>' + esc(fmtPh(ph)) + '</h3><div class="sub">#' + esc(o.no) + ' · ' + esc(cap(o.product)) + (o.price ? ' · ' + money(o.price) : '') + '</div>' +
+    o.phones.slice(0, 2).map((p) => '<a class="reason" style="display:block;text-decoration:none;color:var(--ink)" href="tel:' + esc(p) + '">📞 Залгах · ' + esc(fmtPh(p)) + '</a>').join('') +
+    '<button class="reason" id="psms">💬 Төлбөрийн мессеж <small style="display:block;color:var(--sub);font-weight:500;font-size:12.5px">Данс, үнэтэй бэлэн текст</small></button>' +
+    '<a class="reason" style="display:block;text-decoration:none;color:var(--ink)" href="' + esc(smsHref(ph, '')) + '">✉ Энгийн мессеж</a>');
+  $('psms').onclick = async () => {
+    try { const r = await api('message', { id: o.id }); smsSheet(r.sms); } catch (e) { toast(String(e.message || e)); }
+  };
+}
+
 function zPriceSheet(o, thenDone) {
   openSheet('<h3>' + (thenDone ? 'Дүн оруулаад хүргэгдсэн болгох' : 'Дүн') + '</h3><div class="sub">#' + esc(o.no) + ' · ' + esc(cap(o.product)) + '</div>' +
     '<div class="pricebox"><input id="zp" inputmode="numeric" placeholder="0" value="' + esc(o.price ? Number(o.price).toLocaleString('en-US') : '') + '"><b>₮</b></div>' +
@@ -589,6 +638,9 @@ async function onAct(a, id) {
   else if (a === 'paid') paidSheet(o);
   else if (a === 'zstatus') zStatusSheet(o);
   else if (a === 'zprice') zPriceSheet(o, false);
+  else if (a === 'zours') oursSheet(o);
+  else if (a === 'zphone') phoneSheet(o);
+  else if (a === 'zcash') { const on = !o.zcash; o.zcash = on ? '1' : ''; drawOrders(); const r = await run('zpCash', id, { on }); if (r) toast(on ? 'Бэлэн авсан ✓' : 'Бэлэн авсан арилгалаа'); }
   else if (a === 'fail') failSheet(o);
   else if (a === 'undo') undoSheet(o);
   else if (a === 'sms') {
@@ -779,15 +831,26 @@ async function loadReport() {
 
 // ---------- Бензин ----------
 async function loadBenzin() {
+  if (!S.bdate) S.bdate = S.cfg.date;
   let w;
-  try { w = (await api('benzin')).week; } catch (e) { return toast(String(e.message || e)); }
+  try { w = (await api('benzin', { date: S.bdate })).week; } catch (e) { return toast(String(e.message || e)); }
   if (S.tab !== 'benzin') return;
-  const dr = w.rows.filter((r) => !r.company), co = w.rows.filter((r) => r.company);
+  const dr = w.rows.filter((r) => !r.company), co = w.rows.filter((r) => r.company && r.driver === S.me);
   const tot = dr.reduce((a, r) => a + r.amount, 0);
-  const row = (r, c) => '<div class="brow' + (c ? ' co' : '') + '"><span class="av">' + esc(r.driver.slice(0, 1)) + '</span><div class="nm"><b>' + esc(r.driver) + '</b><small>' +
-    r.count + ' хүргэсэн · ' + r.failed + ' чадаагүй</small></div><span class="amt"' + (c ? ' style="color:var(--muted);font-size:14px"' : '') + '>' + (c ? 'бензингүй' : money(r.amount)) + '</span></div>';
-  $('view').innerHTML = '<div class="hero"><small>Энэ 7 хоногийн бензин</small><b>' + money(tot) + '</b><span>' + esc(w.from) + ' – ' + esc(w.to) + ' · 1 хүргэлт = ' + money(w.perDelivery) + '</span></div>' +
-    dr.map((r) => row(r)).join('') + (co.length ? '<div class="sec">ХҮРГЭЛТИЙН КОМПАНИ</div>' + co.map((r) => row(r, 1)).join('') : '');
+  const row = (r) => '<div class="brow"><span class="av">' + esc(r.driver.slice(0, 1)) + '</span><div class="nm"><b>' + esc(r.driver) + '</b><small>' +
+    r.count + ' хүргэсэн · ' + r.failed + ' чадаагүй</small></div><span class="amt">' + money(r.amount) + '</span></div>';
+  const coCard = (r) => '<div class="zpay"><div class="zt1"><span class="av">' + esc(r.driver.slice(0, 1)) + '</span><b>' + esc(r.driver) + '</b><small>' + r.count + ' хүргэсэн · ' + r.failed + ' чадаагүй</small></div>' +
+    '<div class="zl"><span>Хүргэлтийн төлбөр <small>' + r.count + ' × ' + money(r.feePer) + '</small></span><b>' + money(r.fee) + '</b></div>' +
+    '<div class="zl"><span><i class="sq"></i>Бэлэн авсан</span><b>− ' + money(r.cash) + '</b></div>' +
+    '<div class="zl tot out"><span>' + esc(r.driver) + '-д төлөх</span><b>' + money(Math.max(0, r.fee - r.cash)) + '</b></div>' +
+    (r.cash > r.fee ? '<div style="font-size:12.5px;color:var(--sub);margin-top:4px">Бэлэн авсан дүн хүргэлтийн төлбөрөөс ' + money(r.cash - r.fee) + '-аар их байна</div>' : '') + '</div>';
+  $('view').innerHTML = '<div class="datebar"><button class="arr" id="bwp">‹</button><div class="mid"><b>' + esc(w.from.slice(5)) + ' – ' + esc(w.to.slice(5)) + '</b>' +
+    (S.bdate !== S.cfg.date ? '<button class="today" id="bwt">Энэ 7 хоног</button>' : '') + '</div><button class="arr" id="bwn">›</button></div>' +
+    (isCo() ? '<div class="sec">7 ХОНОГИЙН ТООЦОО · ДАВАА – НЯМ</div>' + co.map(coCard).join('')
+      : '<div class="hero"><small>7 хоногийн бензин</small><b>' + money(tot) + '</b><span>Даваа – Ням · 1 хүргэлт = ' + money(w.perDelivery) + '</span></div>' + dr.map(row).join(''));
+  $('bwp').onclick = () => { S.bdate = shiftDate(S.bdate, -7); loadBenzin(); };
+  $('bwn').onclick = () => { S.bdate = shiftDate(S.bdate, 7); loadBenzin(); };
+  if ($('bwt')) $('bwt').onclick = () => { S.bdate = S.cfg.date; loadBenzin(); };
 }
 
 start();
