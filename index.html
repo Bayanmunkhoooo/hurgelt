@@ -397,19 +397,34 @@ function drawOrders() {
 }
 
 // Zipost: one row per order, like their own system
+// Zipost's own statuses (Дэлгүүрээс авсан = Цуцалсан)
+const ZST = [[1, 'Zipost-руу илгээсэн', 'var(--blue)'], [5, 'Хүргэлтэнд гарсан', 'var(--amber)'], [7, 'Хойшлуулсан', '#EA580C'],
+  [20, 'Хүргэгдсэн', 'var(--green)'], [9, 'Очсон боловч буцсан', 'var(--red)'], [8, 'Очиж буцаалт авсан', 'var(--red)'], [11, 'Цуцалсан', 'var(--red)']];
+function zCode(o) {
+  let c = parseInt(o.zstat, 10);
+  if (c === 3 || c === 13) c = 11;
+  if (c) return c;
+  if (o.status === 'Хүргэсэн') return 20;
+  if (o.status === 'Хүргэж чадаагүй') return /цуцал/i.test(o.note || '') ? 11 : 9;
+  return 5;
+}
+const UNSENT = [0, 'Илгээгээгүй', '#94A3B8'];
+const zInfo = (o) => (!o.zsid && !o.zstat && o.status === 'Хүргэлтэнд') ? UNSENT : (ZST.find((z) => z[0] === zCode(o)) || ZST[1]);
+
 function drawCompanyList(mine) {
   const order = { 'Хүргэлтэнд': 0, 'Хүргэж чадаагүй': 1, 'Хүргэсэн': 2 };
   const list = mine.slice().sort((a, b) => (order[a.status] - order[b.status]) || (a.no - b.no));
   const dot = (st) => st === 'Хүргэсэн' ? 'var(--green)' : st === 'Хүргэж чадаагүй' ? 'var(--red)' : 'var(--amber)';
   const label = (st) => st === 'Хүргэсэн' ? 'Хүргэгдсэн' : st === 'Хүргэж чадаагүй' ? 'Хүргэж чадаагүй' : 'Хүргэлтэнд гарсан';
   const sum = list.reduce((a, o) => a + Number(o.price || 0), 0);
-  const unsent = list.filter((o) => o.status === 'Хүргэлтэнд' && !o.zsid).length;
+  const unsent = list.filter((o) => o.status === 'Хүргэлтэнд' && !o.zsid && !o.zstat).length;
+  const maybe = list.filter((o) => o.status === 'Хүргэлтэнд' && !o.zsid).length;
   let h = '<button class="zsend' + (unsent ? '' : ' off') + '" id="zsend">' + (unsent ? '🚚 Zipost-д илгээх (' + unsent + ')' : '✓ Бүгд Zipost-д илгээгдсэн') + '</button>';
   h += '<div class="zhead"><b>' + esc(S.cfg.date.replace(/-/g, '.')) + '</b><span>' + esc(S.me) + '</span></div><div class="zt">' +
     '<div class="zr h"><span>Төлөв</span><span>Утас</span><span>Хаяг</span><span style="text-align:right">Дүн</span></div>';
   h += list.length ? list.map((o) => '<div class="zr">' +
-    '<button class="zs" data-act="zstatus" data-id="' + esc(o.id) + '"><i style="background:' + dot(o.status) + '"></i><span>' + label(o.status) + ' ▾' +
-      (o.zstat ? '<small>Zipost: ' + esc(String(o.zstat).replace(/^\d+ /, '')) + '</small>' : (o.status === 'Хүргэлтэнд' ? '<small style="color:var(--sub)">илгээгээгүй</small>' : '')) + '</span></button>' +
+    '<button class="zs" data-act="zstatus" data-id="' + esc(o.id) + '"><i style="background:' + zInfo(o)[2] + '"></i><span>' + zInfo(o)[1] + ' ▾' +
+'</span></button>' +
     '<a class="zph" href="tel:' + esc(o.phones[0] || '') + '">' + esc(o.phones[0] || '') + '</a>' +
     '<span class="za" title="' + esc(o.address) + '">' + esc(cap(o.product)) + (o.variant ? ' ' + esc(o.variant) : '') + (o.address ? ' · ' + esc(o.address) : '') + (o.note ? ' · <span style="color:var(--red)">' + esc(o.note) + '</span>' : '') +
     (o.noAddress ? ' · <span style="color:var(--amber);font-weight:700">Хаяггүй</span>' : '') +
@@ -419,12 +434,9 @@ function drawCompanyList(mine) {
   h += '<div class="zf"><span>' + list.length + ' мөр</span><span>' + money(sum).replace('₮', '.00') + '</span></div></div>';
   h += '<a class="excel" target="_blank" href="' + esc('export.html' + '?k=' + encodeURIComponent(S.key) + '&kind=list&date=' + S.cfg.date +
     '&driver=' + encodeURIComponent(S.me)) + '">⬇ Excel татах</a>';
-  h += '<a class="excel" style="background:#EEF2FF;border-color:#C7D2FE;color:#3730A3" target="_blank" href="' + esc('export.html' + '?k=' + encodeURIComponent(S.key) +
-    '&kind=zipost&date=' + S.cfg.date + '&driver=' + encodeURIComponent(S.me)) + '">⬆ Zipost-д импортлох файл</a>' +
-    '<p style="font-size:12px;color:var(--sub);text-align:center;margin:6px 0">Хүргэлтэнд гарсан захиалгууд · № · Утас · Хаяг · Дүн · Тайлбар</p>';
   $('view').innerHTML = h;
   $('view').querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => onAct(b.dataset.act, b.dataset.id)));
-  $('zsend').onclick = () => unsent ? zSendSheet() : toast('Илгээх захиалга алга');
+  $('zsend').onclick = () => maybe ? zSendSheet() : toast('Илгээх захиалга алга');
 }
 
 // Send taken orders to Zipost through its API (district + khoroo are required)
@@ -439,9 +451,10 @@ async function zSendSheet() {
   let h = '<h3>Zipost-д илгээх</h3><div class="sub">Дүүрэг, хороог шалгаад илгээнэ үү · хүргэлт маргааш</div>';
   if (!r.ready) h += '<div class="opwarn" style="margin-bottom:10px">Zipost API нэвтрэх мэдээлэл тохируулаагүй байна. Zipost-оос API эрх аваад Apps Script-д оруулна.</div>';
   h += rows.map((o) => '<div class="zq' + (o.countryside ? ' skip' : '') + '" data-id="' + esc(o.id) + '">' +
-    '<div class="t">' + (o.countryside ? '' : '<input type="checkbox" class="zc"' + (o.guess.horooId ? ' checked' : '') + '>') + '<span class="no">#' + esc(o.no) + '</span><b>' + esc(cap(o.product)) + (o.variant ? ' ' + esc(o.variant) : '') + '</b><span class="sp"></span>' +
+    '<div class="t">' + (o.countryside ? '' : '<input type="checkbox" class="zc"' + (o.guess.horooId && !o.given ? ' checked' : '') + '>') + '<span class="no">#' + esc(o.no) + '</span><b>' + esc(cap(o.product)) + (o.variant ? ' ' + esc(o.variant) : '') + '</b><span class="sp"></span>' +
     (o.price ? '<b>' + money(o.price) + '</b>' : '') + '</div>' +
     '<div class="a">' + esc(o.phone) + ' · ' + esc(o.address || '—') + '</div>' +
+    (o.given ? '<div style="font-size:12.5px;color:#EA580C;font-weight:700;margin:-4px 0 8px">Өмнө нь Zipost-д өгсөн байж магадгүй (импорт/гараар) — давхар илгээхгүйн тулд шалгана уу</div>' : '') +
     (o.countryside ? '<div style="font-size:12.5px;color:var(--amber);font-weight:700">Орон нутаг — API зөвхөн хотын хаяг авна. Excel-ээр эсвэл гараар.</div>'
       : '<div class="sel"><select class="zd' + (o.guess.duuregId ? '' : ' need') + '">' + dOpts(o.guess.duuregId) + '</select>' +
         '<select class="zh' + (o.guess.horooId ? '' : ' need') + '">' + hOpts(o.guess.duuregId, o.guess.horooId) + '</select></div>') + '</div>').join('');
@@ -484,23 +497,21 @@ async function zSendSheet() {
 }
 
 function zStatusSheet(o) {
-  const opts = [];
-  if (o.status !== 'Хүргэлтэнд') opts.push(['reopen', 'Хүргэлтэнд гарсан', 'var(--amber)']);
-  if (o.status !== 'Хүргэсэн') opts.push(['done', '✓ Хүргэгдсэн', 'var(--green)']);
-  if (o.status === 'Хүргэлтэнд') opts.push(['fail', 'Хүргэж чадаагүй', 'var(--red)']);
-  if (o.status === 'Хүргэлтэнд') opts.push(['release', 'Буцааж өгөх (бусад авах боломжтой)', 'var(--sub)']);
-  openSheet('<h3>Төлөв өөрчлөх</h3><div class="sub">#' + esc(o.no) + ' · ' + esc(cap(o.product)) + ' · ' + esc(o.phones[0] || '') + '</div>' +
-    opts.map(([k, l, c]) => '<button class="reason" data-z="' + k + '" style="color:' + c + '">' + l + '</button>').join(''));
+  const cur = zInfo(o)[0];
+  let h = '<h3>Төлөв өөрчлөх</h3><div class="sub">#' + esc(o.no) + ' · ' + esc(cap(o.product)) + ' · ' + esc(o.phones[0] || '') + '</div>' +
+    ZST.map(([c, l, col]) => '<button class="reason" data-z="' + c + '" style="display:flex;align-items:center;gap:10px' + (c === cur ? ';outline:2px solid ' + col : '') + '">' +
+      '<i style="width:12px;height:12px;border-radius:50%;background:' + col + ';flex:none"></i><span style="flex:1">' + l + '</span>' + (c === cur ? '<b style="color:' + col + '">✓</b>' : '') + '</button>').join('');
+  if (o.status === 'Хүргэлтэнд' && !o.zsid && !o.zstat) h += '<button class="reason" data-z="release" style="color:var(--sub);text-align:center">Буцааж өгөх (бусад авах боломжтой)</button>';
+  openSheet(h);
   $('sheet').querySelectorAll('[data-z]').forEach((b) => (b.onclick = async () => {
     const k = b.dataset.z;
-    if (k === 'fail') return failSheet(o);
-    if (k === 'done') {
-      if (!o.price) return zPriceSheet(o, true);
-      closeSheet(); const r = await run('done', o.id, { price: o.price }); if (r) toast('Хүргэгдсэн ✓'); return;
-    }
+    if (k === 'release') { closeSheet(); const r = await run('release', o.id); if (r) toast('Буцааж өглөө'); return; }
+    const c = Number(k);
+    if (c === cur) return closeSheet();
+    if (c === 20 && !o.price) return zPriceSheet(o, true);
     closeSheet();
-    const r = await run(k, o.id);
-    if (r) toast(k === 'reopen' ? 'Хүргэлтэнд гарсан болголоо' : 'Буцааж өглөө');
+    const r = await run('zpSetStatus', o.id, { code: c });
+    if (r) toast(ZST.find((z) => z[0] === c)[1]);
   }));
 }
 
@@ -515,7 +526,7 @@ function zPriceSheet(o, thenDone) {
     const c = inp.value.replace(/[^\d]/g, '');
     if (!c) return toast('Үнийн дүн оруулна уу');
     closeSheet();
-    const r = thenDone ? await run('done', o.id, { price: c }) : await run('setPrice', o.id, { price: c });
+    const r = thenDone ? await run('zpSetStatus', o.id, { code: 20, price: c }) : await run('setPrice', o.id, { price: c });
     if (r) toast(thenDone ? 'Хүргэгдсэн ✓' : 'Дүн хадгаллаа');
   };
 }
