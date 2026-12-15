@@ -138,6 +138,16 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .zr .zs{display:flex;align-items:center;gap:6px;font-weight:600;text-align:left;padding:4px 0;white-space:nowrap}
 .zr .zs i{width:12px;height:12px;border-radius:50%;flex:none;font-style:normal}
 .zr .za{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.zr .zs small{display:block;font-size:11px;font-weight:700;color:var(--brand);margin-top:1px}
+.zsend{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:0 0 10px;padding:12px;border-radius:12px;background:var(--brand);color:#fff;font-weight:800;font-size:15px}
+.zsend.off{background:var(--bg);color:var(--sub);font-weight:700}
+.zq{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.zq.skip{opacity:.55}
+.zq .t{display:flex;gap:8px;align-items:center;font-size:14px}
+.zq .t b{font-size:14.5px}.zq .a{font-size:13px;color:var(--sub);margin:3px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zq select{width:100%;padding:9px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:14px;color:var(--ink)}
+.zq .sel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.zq .need{border-color:var(--red);background:var(--redSoft)}
 .zr .zp{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;padding:4px 0}
 .zr .zp.none{color:var(--blue);font-weight:600}
 .zr .zph{font-variant-numeric:tabular-nums;color:var(--ink);text-decoration:none}
@@ -390,10 +400,13 @@ function drawCompanyList(mine) {
   const dot = (st) => st === 'Хүргэсэн' ? 'var(--green)' : st === 'Хүргэж чадаагүй' ? 'var(--red)' : 'var(--amber)';
   const label = (st) => st === 'Хүргэсэн' ? 'Хүргэгдсэн' : st === 'Хүргэж чадаагүй' ? 'Хүргэж чадаагүй' : 'Хүргэлтэнд гарсан';
   const sum = list.reduce((a, o) => a + Number(o.price || 0), 0);
-  let h = '<div class="zhead"><b>' + esc(S.cfg.date.replace(/-/g, '.')) + '</b><span>' + esc(S.me) + '</span></div><div class="zt">' +
+  const unsent = list.filter((o) => o.status === 'Хүргэлтэнд' && !o.zsid).length;
+  let h = '<button class="zsend' + (unsent ? '' : ' off') + '" id="zsend">' + (unsent ? '🚚 Zipost-д илгээх (' + unsent + ')' : '✓ Бүгд Zipost-д илгээгдсэн') + '</button>';
+  h += '<div class="zhead"><b>' + esc(S.cfg.date.replace(/-/g, '.')) + '</b><span>' + esc(S.me) + '</span></div><div class="zt">' +
     '<div class="zr h"><span>Төлөв</span><span>Утас</span><span>Хаяг</span><span style="text-align:right">Дүн</span></div>';
   h += list.length ? list.map((o) => '<div class="zr">' +
-    '<button class="zs" data-act="zstatus" data-id="' + esc(o.id) + '"><i style="background:' + dot(o.status) + '"></i>' + label(o.status) + ' ▾</button>' +
+    '<button class="zs" data-act="zstatus" data-id="' + esc(o.id) + '"><i style="background:' + dot(o.status) + '"></i><span>' + label(o.status) + ' ▾' +
+      (o.zstat ? '<small>Zipost: ' + esc(String(o.zstat).replace(/^\d+ /, '')) + '</small>' : (o.status === 'Хүргэлтэнд' ? '<small style="color:var(--sub)">илгээгээгүй</small>' : '')) + '</span></button>' +
     '<a class="zph" href="tel:' + esc(o.phones[0] || '') + '">' + esc(o.phones[0] || '') + '</a>' +
     '<span class="za" title="' + esc(o.address) + '">' + esc(cap(o.product)) + (o.variant ? ' ' + esc(o.variant) : '') + (o.address ? ' · ' + esc(o.address) : '') + (o.note ? ' · <span style="color:var(--red)">' + esc(o.note) + '</span>' : '') +
     (o.noAddress ? ' · <span style="color:var(--amber);font-weight:700">Хаяггүй</span>' : '') +
@@ -408,6 +421,60 @@ function drawCompanyList(mine) {
     '<p style="font-size:12px;color:var(--sub);text-align:center;margin:6px 0">Хүргэлтэнд гарсан захиалгууд · № · Утас · Хаяг · Дүн · Тайлбар</p>';
   $('view').innerHTML = h;
   $('view').querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => onAct(b.dataset.act, b.dataset.id)));
+  $('zsend').onclick = () => unsent ? zSendSheet() : toast('Илгээх захиалга алга');
+}
+
+// Send taken orders to Zipost through its API (district + khoroo are required)
+async function zSendSheet() {
+  openSheet('<h3>Zipost-д илгээх</h3><div class="sub">Уншиж байна…</div><div style="text-align:center;padding:20px"><span class="spin"></span></div>');
+  let r;
+  try { r = await api('zpPending'); } catch (e) { closeSheet(); return toast(String(e.message || e)); }
+  const P = r.places, rows = r.rows;
+  const hOpts = (d, sel) => '<option value="">Хороо…</option>' + P.horoo.filter((x) => x.d === Number(d))
+    .sort((a, b) => Number(a.code) - Number(b.code)).map((x) => '<option value="' + x.id + '"' + (x.id === sel ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('');
+  const dOpts = (sel) => '<option value="">Дүүрэг…</option>' + P.duureg.map((x) => '<option value="' + x.id + '"' + (x.id === sel ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('');
+  let h = '<h3>Zipost-д илгээх</h3><div class="sub">Дүүрэг, хороог шалгаад илгээнэ үү · хүргэлт маргааш</div>';
+  if (!r.ready) h += '<div class="opwarn" style="margin-bottom:10px">Zipost API нэвтрэх мэдээлэл тохируулаагүй байна. Zipost-оос API эрх аваад Apps Script-д оруулна.</div>';
+  h += rows.map((o) => '<div class="zq' + (o.countryside ? ' skip' : '') + '" data-id="' + esc(o.id) + '">' +
+    '<div class="t"><span class="no">#' + esc(o.no) + '</span><b>' + esc(cap(o.product)) + (o.variant ? ' ' + esc(o.variant) : '') + '</b><span class="sp"></span>' +
+    (o.price ? '<b>' + money(o.price) + '</b>' : '') + '</div>' +
+    '<div class="a">' + esc(o.phone) + ' · ' + esc(o.address || '—') + '</div>' +
+    (o.countryside ? '<div style="font-size:12.5px;color:var(--amber);font-weight:700">Орон нутаг — API зөвхөн хотын хаяг авна. Excel-ээр эсвэл гараар.</div>'
+      : '<div class="sel"><select class="zd' + (o.guess.duuregId ? '' : ' need') + '">' + dOpts(o.guess.duuregId) + '</select>' +
+        '<select class="zh' + (o.guess.horooId ? '' : ' need') + '">' + hOpts(o.guess.duuregId, o.guess.horooId) + '</select></div>') + '</div>').join('');
+  const sendable = rows.filter((o) => !o.countryside).length;
+  h += '<button class="big" id="zgo" style="background:var(--brand);margin-top:6px"' + (sendable && r.ready ? '' : ' disabled') + '>🚚 Илгээх (' + sendable + ')</button>';
+  openSheet(h);
+  $('sheet').querySelectorAll('.zq').forEach((q) => {
+    const d = q.querySelector('.zd'), hh = q.querySelector('.zh');
+    if (!d) return;
+    d.onchange = () => { hh.innerHTML = hOpts(d.value, 0); d.classList.toggle('need', !d.value); hh.classList.add('need'); };
+    hh.onchange = () => hh.classList.toggle('need', !hh.value);
+  });
+  if (!$('zgo')) return;
+  $('zgo').onclick = async () => {
+    const items = [];
+    let missing = 0;
+    $('sheet').querySelectorAll('.zq').forEach((q) => {
+      const hh = q.querySelector('.zh');
+      if (!hh) return;
+      if (!hh.value) { missing++; return; }
+      items.push({ id: q.dataset.id, horooId: Number(hh.value) });
+    });
+    if (missing && !confirmMissing(missing)) return;
+    if (!items.length) return toast('Хороо сонгоно уу');
+    $('zgo').disabled = true; $('zgo').textContent = 'Илгээж байна…';
+    try {
+      const res = await api('zpSend', { items });
+      closeSheet();
+      toast(res.sent + ' захиалга Zipost-д илгээгдлээ' + (res.errors.length ? ' · ' + res.errors.length + ' алдаа: ' + res.errors.join(', ') : ''));
+    } catch (e) { $('zgo').disabled = false; $('zgo').textContent = '🚚 Илгээх'; toast(String(e.message || e)); }
+    loadOrders(true);
+  };
+}
+function confirmMissing(n) {
+  toast(n + ' захиалгад хороо сонгоогүй — эдгээрийг алгасна');
+  return true;
 }
 
 function zStatusSheet(o) {
