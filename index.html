@@ -26,7 +26,7 @@ input{font-size:16px}
 .av{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;font-weight:700}
 .hdr b{display:block;font-size:17px}.hdr small{opacity:.7;font-size:12px}
 .hdr button{margin-left:auto;color:rgba(255,255,255,.85);font-size:14px;padding:8px}
-main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
+main{padding:8px 10px calc(140px + env(safe-area-inset-bottom))}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);display:flex;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
 .tabs button{flex:1;display:flex;flex-direction:column;align-items:center;color:var(--muted);font-size:11px;font-weight:600;position:relative;min-height:44px}
 .tabs button i{font-style:normal;font-size:18px;line-height:22px}
@@ -212,6 +212,13 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .rsum>div{flex:1;min-width:0}
 .rsum b{font-size:19px;white-space:nowrap;flex:none}.rsum small{display:block;opacity:.75;font-size:11.5px}
 .excel{display:block;margin-top:8px;border-radius:12px;padding:12px;text-align:center;background:#ECFDF5;border:1px solid #A7F3D0;color:#047857;font-weight:800;text-decoration:none}
+.fab{position:fixed;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:6;width:52px;height:52px;border-radius:50%;background:var(--brand);color:#fff;font-size:30px;line-height:1;border:0;box-shadow:0 4px 14px rgba(30,58,138,.35);display:grid;place-items:center;padding:0 0 3px}
+.af{margin-top:8px}.af label{display:block;font-size:12px;font-weight:700;color:var(--sub);margin:0 2px 4px}
+.af input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:16px;background:var(--card);color:var(--ink)}
+.asug{display:flex;flex-direction:column;margin-top:4px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}.asug:empty{display:none}
+.asug button{display:flex;justify-content:space-between;gap:8px;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid var(--line);background:var(--card);font-size:15px;color:var(--ink)}
+.asug button:last-child{border-bottom:0}.asug button span{color:var(--sub);font-weight:700;font-size:13px}
+.apptag{font-size:10.5px;font-weight:800;color:#0E7490;background:#CFFAFE;border-radius:6px;padding:1px 5px;margin-right:4px}
 .th,.tr{display:grid;grid-template-columns:48px 40px minmax(0,1fr) 96px;align-items:center;padding:10px 12px}
 .th{font-size:11px;font-weight:700;color:var(--muted);padding-top:14px;padding-bottom:6px}
 .tr{background:var(--card);border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
@@ -381,6 +388,52 @@ function bellSheet() {
   };
 }
 
+// ＋ add an order from the app (saved in Хүргэлт бүртгэл only; the order file is not changed)
+async function addSheet() {
+  openSheet('<h3>＋ Шинэ захиалга</h3>' +
+    '<div class="af"><label>Утас</label><input id="aph" type="tel" inputmode="numeric" placeholder="88112233" autocomplete="off"></div>' +
+    '<div class="af"><label>Бараа</label><input id="apr" placeholder="Үсгээр нь хайх…" autocomplete="off"><div id="asug" class="asug"></div></div>' +
+    '<div class="af"><label>Хэмжээ / өнгө</label><input id="ava" placeholder="XL, ягаан… (заавал биш)" autocomplete="off"></div>' +
+    '<div class="af"><label>Хаяг</label><input id="aad" placeholder="БЗД 5 хороо 12 байр 34 тоот" autocomplete="off"></div>' +
+    '<div id="ap" class="sub" style="margin:4px 2px 10px;min-height:18px"></div>' +
+    '<button class="big" id="aok" style="background:var(--brand)">Нэмэх</button><button class="alt" id="ano">Болих</button>');
+  if (!S.products) { try { S.products = (await api('products')).products || []; } catch (e) { S.products = []; } }
+  let picked = null;
+  const val = (id) => ($(id) ? $(id).value.replace(/\s+/g, ' ').trim() : '');
+  const text = () => [val('aph').replace(/\D/g, ''), val('apr'), val('ava'), val('aad')].filter(Boolean).join(' ');
+  const prev = () => {
+    const ph = val('aph').replace(/\D/g, '');
+    $('ap').innerHTML = ph && ph.length !== 8 ? '<span style="color:var(--red)">Утас 8 оронтой байна</span>'
+      : val('apr') ? esc(text()) + (picked && picked.price ? ' · <b>' + money(picked.price) + '</b>' : '') : '';
+  };
+  const sug = () => {
+    const q = val('apr').toLowerCase();
+    if (!q || (picked && picked.name === q)) { $('asug').innerHTML = ''; return; }
+    const list = (S.products || []).filter((p) => p.name.indexOf(q) >= 0)
+      .sort((a, b) => (b.name.indexOf(q) === 0) - (a.name.indexOf(q) === 0)).slice(0, 8);
+    $('asug').innerHTML = list.map((p, i) => '<button data-i="' + i + '">' + esc(cap(p.name)) + (p.price ? '<span>' + money(p.price) + '</span>' : '') + '</button>').join('');
+    $('asug').querySelectorAll('button').forEach((b) => (b.onclick = () => {
+      picked = list[Number(b.dataset.i)]; $('apr').value = picked.name; $('asug').innerHTML = ''; prev(); $('ava').focus();
+    }));
+  };
+  $('aph').oninput = prev;
+  $('apr').oninput = () => { picked = null; sug(); prev(); };
+  $('ava').oninput = prev; $('aad').oninput = prev;
+  $('ano').onclick = closeSheet;
+  $('aok').onclick = async () => {
+    if (val('aph').replace(/\D/g, '').length !== 8) { $('ap').innerHTML = '<span style="color:var(--red)">8 оронтой утас бичнэ үү</span>'; return; }
+    if (!val('apr')) { $('ap').innerHTML = '<span style="color:var(--red)">Бараагаа сонгоно уу</span>'; return; }
+    $('aok').disabled = true; $('aok').textContent = 'Нэмж байна…';
+    try {
+      const r = await api('addOrder', { text: text(), driver: S.me, withOrders: 1 });
+      if (!r.ok) { toast(r.error || 'Алдаа'); $('aok').disabled = false; $('aok').textContent = 'Нэмэх'; return; }
+      closeSheet(); toast('＋ Захиалга нэмэгдлээ');
+      if (!applyList(r)) loadOrders(true);
+    } catch (e) { toast(String(e.message || e)); $('aok').disabled = false; $('aok').textContent = 'Нэмэх'; }
+  };
+  setTimeout(() => $('aph') && $('aph').focus(), 100);
+}
+
 // 🔍 search by phone: status, delivery date and address
 function searchSheet() {
   openSheet('<h3>🔍 Утасны дугаараар хайх</h3><div class="other" style="margin-top:8px"><input id="sq" type="tel" inputmode="numeric" placeholder="Утасны дугаар" autocomplete="off"><button id="sgo" style="background:var(--brand)">Хайх</button></div><div id="sout"></div>');
@@ -447,10 +500,11 @@ function renderMain() {
   $('app').innerHTML =
     '<div class="hdr"><span class="av">' + esc(S.me.slice(0, 1)) + '</span><div><b>' + esc(S.me) + '</b><small>' +
     (isCo() ? 'Хүргэлтийн компани' : 'Жолооч') + ' · <span id="hdate">' + esc(S.cfg.date) + '</span></small></div><button id="srch" class="srch" aria-label="Хайх">🔍</button><button id="bell" class="bell" style="display:none" aria-label="Мэдэгдэл">🔔</button><button id="out">Гарах</button></div>' +
-    '<main id="view"></main><nav class="tabs" id="tabs"></nav>';
+    '<main id="view"></main><nav class="tabs" id="tabs"></nav><button id="fab" class="fab" aria-label="Захиалга нэмэх" style="display:none">＋</button>';
   drawBell();
   $('out').onclick = () => { store.set('me', ''); S.me = ''; S.tab = 'new'; renderLogin(); };
   $('srch').onclick = searchSheet;
+  $('fab').onclick = addSheet;
   drawTabs(); go(S.tab);
 }
 function drawTabs() {
@@ -462,6 +516,7 @@ function drawTabs() {
 }
 function go(t) {
   S.tab = t; drawTabs(); bindMday(); window.scrollTo(0, 0);
+  if ($('fab')) $('fab').style.display = t === 'new' ? '' : 'none';
   if ((t === 'new' || t === 'mine') && (S.orders.length || S.loadedAt)) {
     setCounts(); drawTabs(); drawOrders();
     return Date.now() - (S.loadedAt || 0) > 8000 ? loadOrders(true) : null;   // just loaded → no second request
@@ -746,7 +801,7 @@ function card(o) {
   const acc = o.opStatus ? 'var(--red)' : S.tab === 'mine' ? st[1] : o.carried ? 'var(--violet)' : 'var(--blue)';
   const id = esc(o.id);
   let h = '<div class="card' + (fin ? ' dim' : '') + '"><div class="acc" style="background:' + acc + '"></div><div class="bd"><div class="top">' +
-    '<span class="no">#' + esc(o.no) + '</span><span class="prod">' + esc(cap(o.product) || '—') + '</span>' +
+    (o.app ? '<span class="apptag">＋</span>' : '') + '<span class="no">#' + esc(o.no) + '</span><span class="prod">' + esc(cap(o.product) || '—') + '</span>' +
     (o.variant ? '<span class="vtag">' + esc(o.variant) + '</span>' : '') + '<span class="sp"></span>' +
     (o.price && o.status !== 'Хүргэсэн' && !o.kind ? '<span class="price" style="color:var(--ink)">' + money(o.price) + '</span>' : '');
   if (o.area) h += '<span class="tag"' + (o.area === 'Орон нутаг' ? ' style="background:var(--amberSoft);color:var(--amber)"' : '') + '>' + esc(o.area) + '</span>';
