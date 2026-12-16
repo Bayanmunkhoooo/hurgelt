@@ -159,6 +159,11 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .swapbtn small{display:block;font-weight:500;font-size:12px;color:#7C3AED;margin-top:2px}
 .hdr .bell{font-size:18px;width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.16);margin-right:8px;position:relative}
 .hdr .bell::after{content:'';position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#F87171}
+.hdr .srch{font-size:17px;width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.16);margin-right:8px;color:#fff}
+.sres{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;background:var(--card)}
+.sres .t{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.sres .t b{font-size:15px}
+.sres .st{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.sres .l{font-size:13.5px;color:var(--sub);margin-top:4px;line-height:1.45}
 .zsend.off{background:var(--bg);color:var(--sub);font-weight:700}
 .zq{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
 .zq.skip{opacity:.55}
@@ -197,6 +202,11 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .rr .pr{text-align:right;font-weight:700}
 .rr .dv{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
 .rr .sm{grid-column:2/-1;font-size:12px;color:var(--sub);margin-top:-4px}
+.pg{display:grid;grid-template-columns:minmax(0,1fr) 44px 96px;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+.pg:last-child{border-bottom:0}.pg .q{text-align:right;color:var(--sub);font-weight:700}.pg .a{text-align:right;font-weight:700}
+.pg.h{font-size:11px;font-weight:700;color:var(--muted);padding:7px 12px;background:var(--bg)}.pg.h .q,.pg.h .a{color:var(--muted);font-weight:700}
+.pg.t{background:var(--bg);font-weight:800}.pg.t .q,.pg.t .a{color:var(--ink,#111)}
+.pg.d{background:#EEF2FF;font-weight:800;color:#3730A3}.pg.d .q,.pg.d .a{color:#3730A3}
 .rr.open .xd{display:block}.xd{display:none;grid-column:1/-1;font-size:12.5px;color:var(--sub);border-top:1px dashed var(--line);padding-top:6px}
 .rsum{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;background:var(--brand);color:#fff}
 .rsum>div{flex:1;min-width:0}
@@ -371,6 +381,44 @@ function bellSheet() {
   };
 }
 
+// 🔍 search by phone: status, delivery date and address
+function searchSheet() {
+  openSheet('<h3>🔍 Утасны дугаараар хайх</h3><div class="other" style="margin-top:8px"><input id="sq" type="tel" inputmode="numeric" placeholder="Утасны дугаар" autocomplete="off"><button id="sgo" style="background:var(--brand)">Хайх</button></div><div id="sout"></div>');
+  const run = async () => {
+    const q = $('sq').value.replace(/\D/g, '');
+    if (q.length < 4) { $('sout').innerHTML = '<div class="sub" style="margin-top:10px">Дор хаяж 4 орон бичнэ үү</div>'; return; }
+    $('sout').innerHTML = '<div class="loading"><span class="spin"></span></div>';
+    let r;
+    try { r = await api('search', { q }); } catch (e) { $('sout').innerHTML = '<div class="sub" style="margin-top:10px;color:var(--red)">' + esc(e.message || e) + '</div>'; return; }
+    const list = r.results || [];
+    $('sout').innerHTML = list.length ? list.map(searchCard).join('') : '<div class="sub" style="margin-top:10px">Олдсонгүй</div>';
+  };
+  $('sgo').onclick = run;
+  $('sq').onkeydown = (e) => { if (e.key === 'Enter') run(); };
+  setTimeout(() => $('sq').focus(), 100);
+}
+function searchCard(o) {
+  const day = (t) => String(t || '').slice(5, 16).replace('-', '/');
+  let st, col;
+  if (o.status === 'Захиалсан') { st = 'Шинэ · аваагүй'; col = 'var(--blue,#2563EB)'; }
+  else if (o.status === 'Хүргэсэн') { st = o.kind ? 'Сольсон/буцаасан' : 'Хүргэсэн'; col = 'var(--green)'; }
+  else if (o.status === 'Хүргэлтэнд') { st = 'Хүргэлтэнд'; col = 'var(--amber)'; }
+  else if (o.status === LATER) { st = 'Дараа хүргэнэ'; col = 'var(--violet,#7C3AED)'; }
+  else { st = o.status || '—'; col = 'var(--red)'; }
+  const lines = [];
+  lines.push('📅 Захиалсан: ' + esc(day(o.date)));
+  if (o.status === 'Хүргэсэн' && o.done) lines.push('✅ Хүргэсэн: <b>' + esc(day(o.done)) + '</b>' + (o.driver ? ' · ' + esc(o.driver) : ''));
+  else if (o.status === 'Хүргэлтэнд') lines.push('🚚 ' + esc(o.driver || '') + (o.taken ? ' · авсан ' + esc(day(o.taken)) : '') + (o.due ? ' · хүргэх өдөр ' + esc(day(o.due)) : ''));
+  else if (o.status === LATER) lines.push('⏳ Хүргэх өдөр: <b>' + esc(day(o.due) || '—') + '</b>');
+  else if (o.status !== 'Захиалсан' && o.done) lines.push('✖ ' + esc(day(o.done)) + (o.driver ? ' · ' + esc(o.driver) : ''));
+  if (o.zstat) lines.push('Zipost: ' + esc(String(o.zstat).replace(/^\d+\s*/, '')));
+  if (o.address) lines.push('📍 ' + esc(o.address));
+  if (o.phone) lines.push('☎ ' + esc(o.phone) + (o.price ? ' · ' + money(o.price) : '') + (o.paid === UNPAID ? ' · <span style="color:var(--red)">төлөөгүй</span>' : ''));
+  if (o.note) lines.push('<span style="color:var(--red)">' + esc(o.note) + '</span>');
+  return '<div class="sres"><div class="t"><b>' + esc(cap(o.product || '—')) + (o.variant ? ' <small style="color:var(--sub);font-weight:600">' + esc(o.variant) + '</small>' : '') +
+    '</b><span class="st" style="color:' + col + ';background:color-mix(in srgb,' + col + ' 12%,#fff)">' + esc(st) + '</span></div><div class="l">' + lines.join('<br>') + '</div></div>';
+}
+
 function renderKey(err) {
   $('app').innerHTML = '<div class="login"><h1>Хүргэлт</h1><p>Нууц үгээ оруулна уу</p>' +
     (err ? '<p style="color:var(--red)">' + esc(err) + '</p>' : '') +
@@ -398,10 +446,11 @@ function tabsDef() {
 function renderMain() {
   $('app').innerHTML =
     '<div class="hdr"><span class="av">' + esc(S.me.slice(0, 1)) + '</span><div><b>' + esc(S.me) + '</b><small>' +
-    (isCo() ? 'Хүргэлтийн компани' : 'Жолооч') + ' · <span id="hdate">' + esc(S.cfg.date) + '</span></small></div><button id="bell" class="bell" style="display:none" aria-label="Мэдэгдэл">🔔</button><button id="out">Гарах</button></div>' +
+    (isCo() ? 'Хүргэлтийн компани' : 'Жолооч') + ' · <span id="hdate">' + esc(S.cfg.date) + '</span></small></div><button id="srch" class="srch" aria-label="Хайх">🔍</button><button id="bell" class="bell" style="display:none" aria-label="Мэдэгдэл">🔔</button><button id="out">Гарах</button></div>' +
     '<main id="view"></main><nav class="tabs" id="tabs"></nav>';
   drawBell();
   $('out').onclick = () => { store.set('me', ''); S.me = ''; S.tab = 'new'; renderLogin(); };
+  $('srch').onclick = searchSheet;
   drawTabs(); go(S.tab);
 }
 function drawTabs() {
@@ -936,6 +985,26 @@ async function loadSettle() {
 }
 
 // ---------- Тайлан ----------
+// delivered orders grouped by product: [{name, qty, sum}], most sold first
+function prodGroups(rows) {
+  const by = {};
+  rows.forEach((r) => {
+    const m = String(r.product || '').match(/(\d+)\s*ш\.?/i);
+    const qty = m ? Number(m[1]) || 1 : 1;
+    const name = cap(String(r.product || '—').replace(/(\d+)\s*ш\.?/i, '').replace(/\s+/g, ' ').trim() || '—');
+    const k = name.toLowerCase();
+    if (!by[k]) by[k] = { name, qty: 0, sum: 0 };
+    by[k].qty += qty; by[k].sum += Number(r.price || 0);
+  });
+  return Object.values(by).sort((a, b) => b.qty - a.qty || b.sum - a.sum);
+}
+function prodTable(rows, title) {
+  const g = prodGroups(rows);
+  const q = g.reduce((a, x) => a + x.qty, 0), s = g.reduce((a, x) => a + x.sum, 0);
+  return (title ? '<div class="pg d"><span>' + esc(title) + '</span><span class="q">' + q + '</span><span class="a">' + money(s) + '</span></div>' : '') +
+    g.map((x) => '<div class="pg"><span class="pn">' + esc(x.name) + '</span><span class="q">' + x.qty + '</span><span class="a">' + money(x.sum) + '</span></div>').join('') +
+    (title ? '' : '<div class="pg t"><span>Нийт</span><span class="q">' + q + '</span><span class="a">' + money(s) + '</span></div>');
+}
 async function loadReport() {
   let rep;
   try { rep = (await api('report', { date: S.date, driver: S.who })).report; }
@@ -952,6 +1021,17 @@ async function loadReport() {
 
   let h = dateBar('rd') + '<div class="chips">' + [['', 'Бүгд']].concat(people.map((n) => [n, n]))
     .map(([k, l]) => '<button class="chip' + (S.who === k ? ' on' : '') + '" data-w="' + esc(k) + '">' + esc(l) + '</button>').join('') + '</div>';
+
+  // 0) by product: total, then each driver / company
+  if (done.length) {
+    h += '<div class="rsec"><b style="color:var(--brand,#1E3A8A)">ӨНӨӨДӨР НИЙТ</b><span>' + done.length + ' захиалга</span></div><div class="rt">' +
+      '<div class="pg h"><span>Бараа</span><span class="q">Тоо</span><span class="a">Дүн</span></div>' + prodTable(done) + '</div>';
+    const ppl = people.filter((n) => done.some((r) => r.driver === n));
+    if (S.who === '' && ppl.length) {
+      h += '<div class="rsec"><b style="color:var(--sub)">ЖОЛООЧООР</b><span></span></div><div class="rt">' +
+        ppl.map((n) => prodTable(done.filter((r) => r.driver === n), n)).join('') + '</div>';
+    }
+  }
 
   // 1) delivered: product, price, driver + sum
   h += '<div class="rsec"><b style="color:var(--green)">ХҮРГЭСЭН</b><span>' + done.length + ' захиалга</span></div><div class="rt">';
