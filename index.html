@@ -139,7 +139,7 @@ main{padding:8px 10px calc(140px + env(safe-area-inset-bottom))}
 .zhead{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 8px}
 .zhead b{font-size:17px}.zhead span{font-size:13px;color:var(--sub)}
 .zt{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.zr{display:grid;grid-template-columns:176px 128px 96px minmax(0,1fr) 150px;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px}
+.zr{display:grid;grid-template-columns:176px 128px 124px minmax(0,1fr) 150px;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px}
 .zr.h{background:var(--bg);font-size:12px;font-weight:700;color:var(--sub);padding:9px 10px}
 .zr .zs{display:flex;align-items:center;gap:6px;font-weight:600;text-align:left;padding:4px 0;white-space:nowrap}
 .zr .zs i{width:12px;height:12px;border-radius:50%;flex:none;font-style:normal}
@@ -188,7 +188,7 @@ main{padding:8px 10px calc(140px + env(safe-area-inset-bottom))}
  .zr{grid-template-columns:minmax(0,1fr) auto;gap:2px 8px}
  .zr.h{display:none}
  .zr .zs{grid-column:1}.zr .zpw{grid-column:2;grid-row:1}
- .zr .zph{grid-column:1/-1;font-size:13px}
+ .zr .zphw{grid-column:1/-1}.zr .zph{font-size:13px}
  .zr .zo{grid-column:1/-1}
  .zr .za{grid-column:1/-1;white-space:normal;font-size:13px;color:var(--sub)}
 }
@@ -215,6 +215,9 @@ main{padding:8px 10px calc(140px + env(safe-area-inset-bottom))}
 .fab{position:fixed;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:6;width:52px;height:52px;border-radius:50%;background:var(--brand);color:#fff;font-size:30px;line-height:1;border:0;box-shadow:0 4px 14px rgba(30,58,138,.35);display:grid;place-items:center;padding:0 0 3px}
 .af{margin-top:8px}.af label{display:block;font-size:12px;font-weight:700;color:var(--sub);margin:0 2px 4px}
 .af input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:16px;background:var(--card);color:var(--ink)}
+.card .edl{display:inline-block;border:0;background:transparent;color:var(--brand);font-weight:700;font-size:13px;padding:2px 0;margin:2px 0 0;cursor:pointer;width:auto;height:auto}
+.zphw{display:flex;align-items:center;gap:4px}.zed{border:0;background:var(--bg);border-radius:8px;padding:4px 6px;font-size:13px;cursor:pointer}
+.edtag{font-size:11px;font-weight:700;color:#7C3AED;background:#EDE9FE;border-radius:6px;padding:1px 6px}
 .aitem{border:1px solid var(--line);border-radius:14px;padding:2px 10px 10px;margin-top:10px}.arow{display:flex;gap:8px}.arm{float:right;color:var(--red);font-weight:700;cursor:pointer}
 .aplus{display:block;width:100%;margin-top:10px;padding:11px;border:1px dashed var(--brand);border-radius:12px;background:transparent;color:var(--brand);font-weight:800;font-size:15px}
 .asug{display:flex;flex-direction:column;margin-top:4px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}.asug:empty{display:none}
@@ -391,35 +394,46 @@ function bellSheet() {
 }
 
 // ＋ add an order from the app (saved in Хүргэлт бүртгэл only; the order file is not changed)
-async function addSheet() {
-  openSheet('<h3>＋ Шинэ захиалга</h3>' +
-    '<div class="af"><label>Утас</label><input id="aph" type="tel" inputmode="numeric" placeholder="88112233" autocomplete="off"></div>' +
+function addSheet() { return orderSheet(null); }
+// ✏ Засах: change products / size / colour / address / price of a taken order (the order itself can't be deleted)
+function editSheet(o) { return orderSheet(o); }
+async function orderSheet(o) {
+  const edit = !!o;
+  openSheet('<h3>' + (edit ? '✏ Захиалга засах · #' + esc(o.no) : '＋ Шинэ захиалга') + '</h3>' +
+    '<div class="af"><label>Утас</label><input id="aph" type="tel" inputmode="numeric" placeholder="88112233" autocomplete="off"' +
+      (edit ? ' value="' + esc((o.phones || []).join(' ')) + '" disabled style="opacity:.6"' : '') + '></div>' +
     '<div id="aitems"></div>' +
     '<button class="aplus" id="amore">＋ Өөр бараа нэмэх</button>' +
-    '<div class="af"><label>Хаяг</label><input id="aad" placeholder="БЗД 5 хороо 12 байр 34 тоот" autocomplete="off"></div>' +
+    '<div class="af"><label>Хаяг</label><input id="aad" placeholder="БЗД 5 хороо 12 байр 34 тоот" autocomplete="off" value="' + (edit ? esc(o.address || '') : '') + '"></div>' +
+    (edit ? '<div class="af"><label>Нийт үнэ</label><input id="apri" type="tel" inputmode="numeric" autocomplete="off" value="' + esc(o.price || '') + '"></div>' : '') +
+    (edit && o.zsid ? '<div class="sub" style="color:var(--amber);font-weight:700;margin:8px 2px 0">⚠ Zipost-д илгээгдсэн — Zipost дээр өөрсдөө засуулна уу</div>' : '') +
     '<div id="ap" class="sub" style="margin:4px 2px 10px;min-height:18px"></div>' +
-    '<button class="big" id="aok" style="background:var(--brand)">Нэмэх</button><button class="alt" id="ano">Болих</button>');
+    '<button class="big" id="aok" style="background:var(--brand)">' + (edit ? 'Хадгалах' : 'Нэмэх') + '</button><button class="alt" id="ano">Болих</button>');
   if (!S.products) { try { S.products = (await api('products')).products || []; } catch (e) { S.products = []; } }
-  const items = [];   // one entry per product: {name, qty, variant, picked}
+  const priceOf = (n) => { const p = (S.products || []).find((x) => x.name === String(n || '').toLowerCase()); return p ? Number(p.price) || 0 : 0; };
+  // one entry per product: {name, qty, variant, picked, fixed}; products already in the order can be changed, not removed
+  const items = edit && (o.items || []).length
+    ? o.items.map((it) => ({ name: it.name, qty: it.qty || 1, variant: it.variant || '', picked: priceOf(it.name) ? { name: it.name.toLowerCase(), price: priceOf(it.name) } : null, fixed: true }))
+    : [];
+  let priceTouched = false;
   const val = (id) => ($(id) ? $(id).value.replace(/\s+/g, ' ').trim() : '');
   const cl = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const qn = (it) => Math.max(1, parseInt(it.qty, 10) || 1);
   // "хатаагч 2ш хар + сандал" — the same way orders are written in Messenger
-  const prodText = () => items.filter((it) => cl(it.name)).map((it) => {
-    const q = Math.max(1, parseInt(it.qty, 10) || 1);
-    return [cl(it.name), q > 1 ? q + 'ш' : '', cl(it.variant)].filter(Boolean).join(' ');
-  }).join(' + ');
-  const text = () => [val('aph').replace(/\D/g, ''), prodText(), val('aad')].filter(Boolean).join(' ');
-  const total = () => items.reduce((s, it) => s + (it.picked && it.picked.name === cl(it.name).toLowerCase() && it.picked.price
-    ? Number(it.picked.price) * Math.max(1, parseInt(it.qty, 10) || 1) : 0), 0);
+  const prodText = () => items.filter((it) => cl(it.name)).map((it) => [cl(it.name), qn(it) > 1 ? qn(it) + 'ш' : '', cl(it.variant)].filter(Boolean).join(' ')).join(' + ');
+  const phone = () => val('aph').replace(/[^\d ]/g, '').trim();
+  const text = () => [phone(), prodText(), val('aad')].filter(Boolean).join(' ');
+  const total = () => items.reduce((s, it) => s + (it.picked && it.picked.name === cl(it.name).toLowerCase() && it.picked.price ? Number(it.picked.price) * qn(it) : 0), 0);
   const prev = () => {
+    if (edit && !priceTouched && total() && $('apri')) $('apri').value = String(total());
     const ph = val('aph').replace(/\D/g, '');
-    $('ap').innerHTML = ph && ph.length !== 8 ? '<span style="color:var(--red)">Утас 8 оронтой байна</span>'
-      : prodText() ? esc(text()) + (total() ? ' · <b>' + money(total()) + '</b>' : '') : '';
+    $('ap').innerHTML = !edit && ph && ph.length !== 8 ? '<span style="color:var(--red)">Утас 8 оронтой байна</span>'
+      : prodText() ? esc(text()) + (edit ? (val('apri') ? ' · <b>' + money(val('apri').replace(/\D/g, '')) + '</b>' : '') : (total() ? ' · <b>' + money(total()) + '</b>' : '')) : '';
   };
   const draw = () => {
     $('aitems').innerHTML = items.map((it, i) =>
       '<div class="aitem">' +
-        '<div class="af"><label>Бараа' + (items.length > 1 ? ' ' + (i + 1) : '') + (items.length > 1 ? '<a class="arm" data-rm="' + i + '">✕ хасах</a>' : '') + '</label>' +
+        '<div class="af"><label>Бараа' + (items.length > 1 ? ' ' + (i + 1) : '') + (items.length > 1 && !it.fixed ? '<a class="arm" data-rm="' + i + '">✕ хасах</a>' : '') + '</label>' +
         '<input data-f="name" data-i="' + i + '" placeholder="Үсгээр нь хайх…" autocomplete="off" value="' + esc(it.name) + '">' +
         '<div class="asug" data-s="' + i + '"></div></div>' +
         '<div class="arow"><div class="af" style="flex:0 0 84px"><label>Тоо</label><input data-f="qty" data-i="' + i + '" type="tel" inputmode="numeric" value="' + esc(String(it.qty)) + '"></div>' +
@@ -449,27 +463,35 @@ async function addSheet() {
       const v = $('aitems').querySelector('input[data-f="variant"][data-i="' + i + '"]'); if (v) v.focus();
     }));
   };
-  const add = () => { items.push({ name: '', qty: 1, variant: '', picked: null }); draw(); };
-  add();
+  const add = () => { items.push({ name: '', qty: 1, variant: '', picked: null, fixed: false }); draw(); };
+  if (items.length) draw(); else add();
   $('amore').onclick = () => {
     add(); prev();
     const n = $('aitems').querySelectorAll('input[data-f="name"]'); if (n.length) n[n.length - 1].focus();
   };
   $('aph').oninput = prev; $('aad').oninput = prev;
+  if ($('apri')) $('apri').oninput = () => { priceTouched = true; prev(); };
   $('ano').onclick = closeSheet;
+  prev();
   $('aok').onclick = async () => {
-    if (val('aph').replace(/\D/g, '').length !== 8) { $('ap').innerHTML = '<span style="color:var(--red)">8 оронтой утас бичнэ үү</span>'; return; }
+    if (!edit && val('aph').replace(/\D/g, '').length !== 8) { $('ap').innerHTML = '<span style="color:var(--red)">8 оронтой утас бичнэ үү</span>'; return; }
+    if (items.some((it) => it.fixed && !cl(it.name))) { $('ap').innerHTML = '<span style="color:var(--red)">Барааны нэрийг хоосон орхиж болохгүй</span>'; return; }
     if (!prodText()) { $('ap').innerHTML = '<span style="color:var(--red)">Бараагаа сонгоно уу</span>'; return; }
-    $('aok').disabled = true; $('aok').textContent = 'Нэмж байна…';
+    const label = edit ? 'Хадгалах' : 'Нэмэх';
+    $('aok').disabled = true; $('aok').textContent = edit ? 'Хадгалж байна…' : 'Нэмж байна…';
     try {
-      const r = await api('addOrder', { text: text(), driver: S.me, withOrders: 1 });
-      if (!r.ok) { toast(r.error || 'Алдаа'); $('aok').disabled = false; $('aok').textContent = 'Нэмэх'; return; }
-      closeSheet(); toast('＋ Захиалга нэмэгдлээ');
+      const r = edit
+        ? await api('editOrder', { id: o.id, text: text(), price: val('apri').replace(/\D/g, ''), driver: S.me, withOrders: 1 })
+        : await api('addOrder', { text: text(), driver: S.me, withOrders: 1 });
+      if (!r.ok) { toast(r.error || 'Алдаа'); $('aok').disabled = false; $('aok').textContent = label; return; }
+      closeSheet(); toast(edit ? (r.warning ? '✓ Засагдлаа · ' + r.warning : (r.unchanged ? 'Өөрчлөлт алга' : '✓ Засагдлаа')) : '＋ Захиалга нэмэгдлээ');
       if (!applyList(r)) loadOrders(true);
-    } catch (e) { toast(String(e.message || e)); $('aok').disabled = false; $('aok').textContent = 'Нэмэх'; }
+      if (edit && pastDay()) loadDay();
+    } catch (e) { toast(String(e.message || e)); $('aok').disabled = false; $('aok').textContent = label; }
   };
-  setTimeout(() => $('aph') && $('aph').focus(), 100);
+  setTimeout(() => { const f = edit ? $('aitems').querySelector('input[data-f="name"]') : $('aph'); if (f) f.focus(); }, 100);
 }
+
 
 
 // 🔍 search by phone: status, delivery date and address
@@ -688,7 +710,7 @@ function drawCompanyList(mine) {
 '</span></button>' +
     (o.ours ? '<button class="zo" data-act="zours" data-id="' + esc(o.id) + '" style="background:' + OURS[o.ours][1] + ';color:' + OURS[o.ours][0] + '">● ' + esc(o.ours) + '</button>'
       : '<button class="zo none" data-act="zours" data-id="' + esc(o.id) + '">+ төлөв</button>') +
-    '<button class="zph" data-act="zphone" data-id="' + esc(o.id) + '">' + esc(o.phones[0] || '') + '</button>' +
+    '<span class="zphw"><button class="zph" data-act="zphone" data-id="' + esc(o.id) + '">' + esc(o.phones[0] || '') + '</button><button class="zed" title="Засах" data-act="edit" data-id="' + esc(o.id) + '">✏</button></span>' +
     '<span class="za" title="' + esc(o.address) + '">' + (o.kind ? '<b style="color:#6D28D9">' + '🔄 Солилт/Буцаалт' + '</b> · ' : '') + esc(cap(o.product)) + (o.variant ? ' ' + esc(o.variant) : '') + (o.address ? ' · ' + esc(o.address) : '') + (o.note ? ' · <span style="color:var(--red)">' + esc(o.note) + '</span>' : '') +
     (o.noAddress ? ' · <span style="color:var(--amber);font-weight:700">Хаяггүй</span>' : '') +
     (o.opStatus ? ' · <b style="color:var(--red)">⚠ Оператор: ' + esc(o.opStatus) + '</b>' : '') + '</span>' +
@@ -846,6 +868,7 @@ function card(o) {
   if (S.tab === 'mine' && fin) h += '<span class="tag" style="background:' + st[2] + ';color:' + st[1] + '">' + st[0] + '</span>';
   if (o.noAddress) h += '<span class="tag" style="background:var(--amberSoft);color:var(--amber)">Хаяггүй</span>';
   if (o.kind) h += '<span class="tag" style="background:#EDE9FE;color:#6D28D9">' + '🔄 Солилт/Буцаалт' + '</span>';
+  if (o.edited) h += '<span class="tag edtag">✏ засварласан</span>';
   const na = o.status === 'Хүргэлтэнд' && o.note ? (String(o.note).match(/Утсаа аваагүй \d\d:\d\d/g) || []) : [];
 
   h += '</div>';
@@ -856,7 +879,9 @@ function card(o) {
   if (na.length) h += '<div class="note" style="color:var(--amber);font-weight:700">📵 Утсаа аваагүй' + (na.length > 1 ? ' · ' + na.length + ' удаа' : '') + ' · сүүлд ' + na[na.length - 1].slice(-5) + '</div>';
   if (restNote) h += '<div class="note">' + esc(restNote) + '</div>';
   if (o.paid === UNPAID && o.doneDay && o.doneDay !== S.cfg.date) h += '<div class="when">' + esc(o.doneDay.slice(5)) + '-нд хүргэсэн</div>';
-  h += '<div class="raw">' + esc(o.text) + '</div><div class="row">';
+  h += '<div class="raw">' + esc(o.text) + '</div>';
+  if (S.tab !== 'new' && !o.kind) h += '<button class="edl" data-act="edit" data-id="' + id + '">✏ Засах</button>';
+  h += '<div class="row">';
   o.phones.slice(0, 2).forEach((p) => { h += '<a class="ph" href="tel:' + esc(p) + '">✆ ' + esc(fmtPh(p)) + '</a>'; });
   if (o.address) h += '<a class="map" target="_blank" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(o.address + ' Улаанбаатар') + '">⌖</a>';
   h += '<span class="sp"></span>';
@@ -930,6 +955,7 @@ async function onAct(a, id) {
   }
   else if (a === 'release') { await run('release', id); toast('Буцааж өглөө'); }
   else if (a === 'done') doneSheet(o);
+  else if (a === 'edit') editSheet(o);
   else if (a === 'paid') paidSheet(o);
   else if (a === 'zstatus') zStatusSheet(o);
   else if (a === 'zprice') zPriceSheet(o, false);
