@@ -215,6 +215,8 @@ main{padding:8px 10px calc(140px + env(safe-area-inset-bottom))}
 .fab{position:fixed;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:6;width:52px;height:52px;border-radius:50%;background:var(--brand);color:#fff;font-size:30px;line-height:1;border:0;box-shadow:0 4px 14px rgba(30,58,138,.35);display:grid;place-items:center;padding:0 0 3px}
 .af{margin-top:8px}.af label{display:block;font-size:12px;font-weight:700;color:var(--sub);margin:0 2px 4px}
 .af input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:16px;background:var(--card);color:var(--ink)}
+.aitem{border:1px solid var(--line);border-radius:14px;padding:2px 10px 10px;margin-top:10px}.arow{display:flex;gap:8px}.arm{float:right;color:var(--red);font-weight:700;cursor:pointer}
+.aplus{display:block;width:100%;margin-top:10px;padding:11px;border:1px dashed var(--brand);border-radius:12px;background:transparent;color:var(--brand);font-weight:800;font-size:15px}
 .asug{display:flex;flex-direction:column;margin-top:4px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}.asug:empty{display:none}
 .asug button{display:flex;justify-content:space-between;gap:8px;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid var(--line);background:var(--card);font-size:15px;color:var(--ink)}
 .asug button:last-child{border-bottom:0}.asug button span{color:var(--sub);font-weight:700;font-size:13px}
@@ -392,37 +394,72 @@ function bellSheet() {
 async function addSheet() {
   openSheet('<h3>＋ Шинэ захиалга</h3>' +
     '<div class="af"><label>Утас</label><input id="aph" type="tel" inputmode="numeric" placeholder="88112233" autocomplete="off"></div>' +
-    '<div class="af"><label>Бараа</label><input id="apr" placeholder="Үсгээр нь хайх…" autocomplete="off"><div id="asug" class="asug"></div></div>' +
-    '<div class="af"><label>Хэмжээ / өнгө</label><input id="ava" placeholder="XL, ягаан… (заавал биш)" autocomplete="off"></div>' +
+    '<div id="aitems"></div>' +
+    '<button class="aplus" id="amore">＋ Өөр бараа нэмэх</button>' +
     '<div class="af"><label>Хаяг</label><input id="aad" placeholder="БЗД 5 хороо 12 байр 34 тоот" autocomplete="off"></div>' +
     '<div id="ap" class="sub" style="margin:4px 2px 10px;min-height:18px"></div>' +
     '<button class="big" id="aok" style="background:var(--brand)">Нэмэх</button><button class="alt" id="ano">Болих</button>');
   if (!S.products) { try { S.products = (await api('products')).products || []; } catch (e) { S.products = []; } }
-  let picked = null;
+  const items = [];   // one entry per product: {name, qty, variant, picked}
   const val = (id) => ($(id) ? $(id).value.replace(/\s+/g, ' ').trim() : '');
-  const text = () => [val('aph').replace(/\D/g, ''), val('apr'), val('ava'), val('aad')].filter(Boolean).join(' ');
+  const cl = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  // "хатаагч 2ш хар + сандал" — the same way orders are written in Messenger
+  const prodText = () => items.filter((it) => cl(it.name)).map((it) => {
+    const q = Math.max(1, parseInt(it.qty, 10) || 1);
+    return [cl(it.name), q > 1 ? q + 'ш' : '', cl(it.variant)].filter(Boolean).join(' ');
+  }).join(' + ');
+  const text = () => [val('aph').replace(/\D/g, ''), prodText(), val('aad')].filter(Boolean).join(' ');
+  const total = () => items.reduce((s, it) => s + (it.picked && it.picked.name === cl(it.name).toLowerCase() && it.picked.price
+    ? Number(it.picked.price) * Math.max(1, parseInt(it.qty, 10) || 1) : 0), 0);
   const prev = () => {
     const ph = val('aph').replace(/\D/g, '');
     $('ap').innerHTML = ph && ph.length !== 8 ? '<span style="color:var(--red)">Утас 8 оронтой байна</span>'
-      : val('apr') ? esc(text()) + (picked && picked.price ? ' · <b>' + money(picked.price) + '</b>' : '') : '';
+      : prodText() ? esc(text()) + (total() ? ' · <b>' + money(total()) + '</b>' : '') : '';
   };
-  const sug = () => {
-    const q = val('apr').toLowerCase();
-    if (!q || (picked && picked.name === q)) { $('asug').innerHTML = ''; return; }
+  const draw = () => {
+    $('aitems').innerHTML = items.map((it, i) =>
+      '<div class="aitem">' +
+        '<div class="af"><label>Бараа' + (items.length > 1 ? ' ' + (i + 1) : '') + (items.length > 1 ? '<a class="arm" data-rm="' + i + '">✕ хасах</a>' : '') + '</label>' +
+        '<input data-f="name" data-i="' + i + '" placeholder="Үсгээр нь хайх…" autocomplete="off" value="' + esc(it.name) + '">' +
+        '<div class="asug" data-s="' + i + '"></div></div>' +
+        '<div class="arow"><div class="af" style="flex:0 0 84px"><label>Тоо</label><input data-f="qty" data-i="' + i + '" type="tel" inputmode="numeric" value="' + esc(String(it.qty)) + '"></div>' +
+        '<div class="af" style="flex:1"><label>Хэмжээ / өнгө</label><input data-f="variant" data-i="' + i + '" placeholder="XL, ягаан… (заавал биш)" autocomplete="off" value="' + esc(it.variant) + '"></div></div>' +
+      '</div>').join('');
+    $('aitems').querySelectorAll('input').forEach((el) => {
+      el.oninput = () => {
+        const it = items[Number(el.dataset.i)];
+        it[el.dataset.f] = el.value;
+        if (el.dataset.f === 'name') { it.picked = null; sug(Number(el.dataset.i)); }
+        prev();
+      };
+    });
+    $('aitems').querySelectorAll('[data-rm]').forEach((a) => (a.onclick = () => { items.splice(Number(a.dataset.rm), 1); draw(); prev(); }));
+  };
+  const sug = (i) => {
+    const box = $('aitems').querySelector('[data-s="' + i + '"]'), it = items[i];
+    const q = cl(it.name).toLowerCase();
+    if (!q || (it.picked && it.picked.name === q)) { box.innerHTML = ''; return; }
     const list = (S.products || []).filter((p) => p.name.indexOf(q) >= 0)
       .sort((a, b) => (b.name.indexOf(q) === 0) - (a.name.indexOf(q) === 0)).slice(0, 8);
-    $('asug').innerHTML = list.map((p, i) => '<button data-i="' + i + '">' + esc(cap(p.name)) + (p.price ? '<span>' + money(p.price) + '</span>' : '') + '</button>').join('');
-    $('asug').querySelectorAll('button').forEach((b) => (b.onclick = () => {
-      picked = list[Number(b.dataset.i)]; $('apr').value = picked.name; $('asug').innerHTML = ''; prev(); $('ava').focus();
+    box.innerHTML = list.map((p, j) => '<button data-j="' + j + '">' + esc(cap(p.name)) + (p.price ? '<span>' + money(p.price) + '</span>' : '') + '</button>').join('');
+    box.querySelectorAll('button').forEach((b) => (b.onclick = () => {
+      it.picked = list[Number(b.dataset.j)]; it.name = it.picked.name; box.innerHTML = '';
+      $('aitems').querySelector('input[data-f="name"][data-i="' + i + '"]').value = it.name;
+      prev();
+      const v = $('aitems').querySelector('input[data-f="variant"][data-i="' + i + '"]'); if (v) v.focus();
     }));
   };
-  $('aph').oninput = prev;
-  $('apr').oninput = () => { picked = null; sug(); prev(); };
-  $('ava').oninput = prev; $('aad').oninput = prev;
+  const add = () => { items.push({ name: '', qty: 1, variant: '', picked: null }); draw(); };
+  add();
+  $('amore').onclick = () => {
+    add(); prev();
+    const n = $('aitems').querySelectorAll('input[data-f="name"]'); if (n.length) n[n.length - 1].focus();
+  };
+  $('aph').oninput = prev; $('aad').oninput = prev;
   $('ano').onclick = closeSheet;
   $('aok').onclick = async () => {
     if (val('aph').replace(/\D/g, '').length !== 8) { $('ap').innerHTML = '<span style="color:var(--red)">8 оронтой утас бичнэ үү</span>'; return; }
-    if (!val('apr')) { $('ap').innerHTML = '<span style="color:var(--red)">Бараагаа сонгоно уу</span>'; return; }
+    if (!prodText()) { $('ap').innerHTML = '<span style="color:var(--red)">Бараагаа сонгоно уу</span>'; return; }
     $('aok').disabled = true; $('aok').textContent = 'Нэмж байна…';
     try {
       const r = await api('addOrder', { text: text(), driver: S.me, withOrders: 1 });
@@ -433,6 +470,7 @@ async function addSheet() {
   };
   setTimeout(() => $('aph') && $('aph').focus(), 100);
 }
+
 
 // 🔍 search by phone: status, delivery date and address
 function searchSheet() {
