@@ -1044,12 +1044,16 @@ async function loadSettle() {
 function prodGroups(rows) {
   const by = {};
   rows.forEach((r) => {
-    const m = String(r.product || '').match(/(\d+)\s*ш\.?/i);
-    const qty = m ? Number(m[1]) || 1 : 1;
-    const name = cap(String(r.product || '—').replace(/(\d+)\s*ш\.?/i, '').replace(/\s+/g, ' ').trim() || '—');
-    const k = name.toLowerCase();
-    if (!by[k]) by[k] = { name, qty: 0, sum: 0 };
-    by[k].qty += qty; by[k].sum += Number(r.price || 0);
+    // an order with several products ("хатаагч 2ш + сандал") comes with its parts already split
+    const parts = r.parts || [{ name: r.product, qty: 0, sum: Number(r.price || 0) }];
+    parts.forEach((x) => {
+      const m = String(x.name || '').match(/(\d+)\s*ш\.?/i);
+      const qty = x.qty || (m ? Number(m[1]) || 1 : 1);
+      const name = cap(String(x.name || '—').replace(/(\d+)\s*ш\.?/i, '').replace(/\s+/g, ' ').trim() || '—');
+      const k = name.toLowerCase();
+      if (!by[k]) by[k] = { name, qty: 0, sum: 0 };
+      by[k].qty += qty; by[k].sum += Number(x.sum || 0);
+    });
   });
   return Object.values(by).sort((a, b) => b.qty - a.qty || b.sum - a.sum);
 }
